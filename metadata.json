@@ -1,0 +1,6 @@
+{
+  "name": "Monoprompt",
+  "description": "A curated showcase of games, applications, and dashboards built from a single prompt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

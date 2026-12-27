@@ -1,0 +1,12 @@
+{
+  "projectId": "gammy-ai",
+  "appId": "1:222223370340:web:ac6fa2b2740502afc3f771",
+  "apiKey": "AIzaSyCtkOY9a6lJ6gfFq4-wF3C9by_PQjGKy6E",
+  "authDomain": "gammy-ai.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-monoprompt-fcb2731f-fd8d-4a3b-8775-d6a3ade05246",
+  "storageBucket": "gammy-ai.firebasestorage.app",
+  "messagingSenderId": "222223370340",
+  "measurementId": "",
+  "oAuthClientId": "222223370340-qjo071lrttl63p6238ldoc4tquku8lqm.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
+}

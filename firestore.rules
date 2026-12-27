@@ -1,0 +1,165 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidUrl(url) {
+      return url is string
+        && url.size() >= 8
+        && url.size() <= 300
+        && url.matches('^https?://[a-zA-Z0-9.-]+(:[0-9]+)?(/.*)?$');
+    }
+
+    function isValidCoverImage(data) {
+      return !('coverImageData' in data)
+        || (data.coverImageData is string
+          && data.coverImageData.size() >= 30
+          && data.coverImageData.size() <= 200000
+          && data.coverImageData.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'category',
+          'summary',
+          'prompt',
+          'promptWords',
+          'websiteUrl',
+          'authorName',
+          'isPublic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'category',
+          'summary',
+          'prompt',
+          'promptWords',
+          'websiteUrl',
+          'authorName',
+          'isPublic',
+          'coverImageData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+        && data.category is string && (data.category in ['Game', 'App', 'Dashboard'])
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 240
+        && data.prompt is string && data.prompt.size() >= 10 && data.prompt.size() <= 1200
+        && data.promptWords is int && data.promptWords >= 1 && data.promptWords <= 300
+        && isValidUrl(data.websiteUrl)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.isPublic is bool
+        && isValidCoverImage(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.createdAt is timestamp;
+    }
+
+    // Public single-prompt submissions (strictly no PII stored)
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId)
+        && (existing().isPublic == true || (isSignedIn() && existing().ownerId == request.auth.uid));
+
+      allow list: if resource.data.isPublic == true
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'category',
+          'summary',
+          'prompt',
+          'promptWords',
+          'websiteUrl',
+          'authorName',
+          'coverImageData',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerified()
+        && isValidId(submissionId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // User-scoped private bookmarks
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(bookmarkId)
+        && request.auth.uid == userId;
+
+      allow list: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidId(bookmarkId)
+        && request.auth.uid == userId
+        && isValidBookmark(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().projectId == bookmarkId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(userId)
+        && isValidId(bookmarkId)
+        && request.auth.uid == userId;
+    }
+  }
+}

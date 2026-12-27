@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "Submission": {
+      "title": "Submission",
+      "description": "A user-submitted website, game, or app entry built from a single prompt.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the authenticated user who submitted the build.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Project display title.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Discipline classification.",
+          "enum": ["Game", "App", "Dashboard"]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short one-sentence description of the project.",
+          "minLength": 10,
+          "maxLength": 240
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Verbatim single prompt used to build the project.",
+          "minLength": 10,
+          "maxLength": 1200
+        },
+        "promptWords": {
+          "type": "integer",
+          "description": "Word count of the prompt."
+        },
+        "websiteUrl": {
+          "type": "string",
+          "description": "Live HTTPS or HTTP URL of the submitted website, game, or app.",
+          "minLength": 8,
+          "maxLength": 300,
+          "pattern": "^https?://[a-zA-Z0-9.-]+(:[0-9]+)?(/.*)?$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public creator attribution name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Controls public visibility in the showcase archive."
+        },
+        "coverImageData": {
+          "type": "string",
+          "description": "Compressed cover image data URL (WebP, JPEG, or PNG) displayed on the project card.",
+          "maxLength": 200000,
+          "pattern": "^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "summary",
+        "prompt",
+        "promptWords",
+        "websiteUrl",
+        "authorName",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "A saved showcase build reference belonging to a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this bookmark.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "ID of the bookmarked project.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerId", "projectId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Community single-prompt showcase builds submitted by signed-in users."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Per-user saved showcase project bookmarks synced across devices."
+    }
+  }
+}
