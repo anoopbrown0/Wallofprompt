@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpDown,
+  ArrowRight,
   Bookmark,
-  ExternalLink,
+  Flame,
   Gamepad2,
   LayoutDashboard,
+  LayoutGrid,
   Layers,
   LogIn,
-  LogOut,
   Moon,
-  Search,
-  Sparkles,
+  Play,
+  Plus,
   Sun,
   Users,
   X,
@@ -31,8 +31,14 @@ import {
   updateSubmissionCoverImage,
 } from './lib/submissions';
 import { useAuth } from './context/AuthContext';
-import { GamingBackdrop } from './components/GamingBackdrop';
+import { BrandLogo } from './components/BrandLogo';
+import { BottomDock } from './components/BottomDock';
 import { ProjectCard } from './components/ProjectCard';
+import { AiToolsHeader, FEATURED_AI_TOOLS } from './components/AiToolsHeader';
+import { ProductOfTheMonth } from './components/ProductOfTheMonth';
+import { FeaturedRankedSection } from './components/FeaturedRankedSection';
+import { Leaderboard } from './components/Leaderboard';
+import { ShowcaseSection } from './components/ShowcaseSection';
 import { ProjectModal } from './components/ProjectModal';
 import {
   SubmitPromptModal,
@@ -45,24 +51,25 @@ type FilterMode =
   | 'Interactive'
   | 'Community'
   | 'Saved';
-type SortMode = 'curated' | 'shortest' | 'title';
-type IndexSortKey = 'index' | 'title' | 'category' | 'promptWords';
-type ThemeMode = 'dark' | 'light';
+type SortMode = 'curated' | 'popular' | 'shortest' | 'title';
+type ThemeMode = 'light' | 'dark';
 
 const STORAGE_SAVED_KEY = 'monoprompt_saved_ids';
-const STORAGE_THEME_KEY = 'monoprompt_theme_v3';
+const STORAGE_LIKED_KEY = 'wall_of_prompt_liked_ids';
+const STORAGE_THEME_KEY = 'wall_of_prompt_theme';
 
 export default function App() {
   const { user, authReady, authError, signInWithGoogle, signOutUser, clearAuthError } = useAuth();
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_THEME_KEY);
       if (saved === 'dark' || saved === 'light') return saved;
     } catch {
-      // ignore storage errors
+      return 'light';
     }
-    return 'dark';
+    return 'light';
   });
 
   const [communityProjects, setCommunityProjects] = useState<ShowcaseProject[]>([]);
@@ -74,17 +81,28 @@ export default function App() {
       return [];
     }
   });
+  const [likedIds, setLikedIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_LIKED_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
+  const [activeView, setActiveView] = useState<'discover' | 'showcase' | 'leaderboard'>('discover');
   const [filter, setFilter] = useState<FilterMode>('All');
+  const [selectedGenre, setSelectedGenre] = useState<string>('All');
   const [sortMode, setSortMode] = useState<SortMode>('curated');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(20);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
 
-  const [indexSort, setIndexSort] = useState<{ key: IndexSortKey; dir: 'asc' | 'desc' }>({
-    key: 'index',
-    dir: 'asc',
-  });
+  useEffect(() => {
+    setVisibleCount(20);
+  }, [filter, selectedGenre, selectedToolId, sortMode, searchQuery]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -107,6 +125,27 @@ export default function App() {
       // ignore storage errors
     }
   }, [savedIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_LIKED_KEY, JSON.stringify(likedIds));
+    } catch {
+      // ignore storage errors
+    }
+  }, [likedIds]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (activeView !== 'discover') setActiveView('discover');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.setTimeout(() => searchInputRef.current?.focus(), 60);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeView]);
 
   useEffect(() => {
     let active = true;
@@ -168,6 +207,16 @@ export default function App() {
     [allProjects, savedIds.length]
   );
 
+  const availableGenres = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of allProjects) {
+      if (p.category === 'Game' && p.genre) {
+        counts.set(p.genre, (counts.get(p.genre) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [allProjects]);
+
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = allProjects.filter((project) => {
@@ -183,17 +232,33 @@ export default function App() {
       ) {
         return false;
       }
+      if (selectedGenre !== 'All' && (filter === 'Game' || filter === 'All')) {
+        if (project.genre !== selectedGenre) return false;
+      }
+      if (selectedToolId) {
+        const tool = FEATURED_AI_TOOLS.find((t) => t.id === selectedToolId);
+        if (tool) {
+          const haystack = `${project.model ?? ''} ${project.description} ${project.prompt}`.toLowerCase();
+          if (!tool.keywords.some((kw) => haystack.includes(kw))) return false;
+        }
+      }
       if (!q) return true;
       return (
         project.title.toLowerCase().includes(q) ||
         project.summary.toLowerCase().includes(q) ||
+        project.description.toLowerCase().includes(q) ||
         project.prompt.toLowerCase().includes(q) ||
         project.category.toLowerCase().includes(q) ||
+        (project.genre?.toLowerCase().includes(q) ?? false) ||
+        (project.model?.toLowerCase().includes(q) ?? false) ||
         project.author.toLowerCase().includes(q) ||
         (project.websiteUrl?.toLowerCase().includes(q) ?? false)
       );
     });
 
+    if (sortMode === 'popular') {
+      return [...list].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0));
+    }
     if (sortMode === 'shortest') {
       return [...list].sort((a, b) => a.promptWords - b.promptWords);
     }
@@ -201,22 +266,19 @@ export default function App() {
       return [...list].sort((a, b) => a.title.localeCompare(b.title));
     }
     return list;
-  }, [allProjects, filter, savedIds, searchQuery, sortMode]);
-
-  const indexedProjects = useMemo(() => {
-    return [...allProjects].sort((a, b) => {
-      const cmp =
-        indexSort.key === 'promptWords'
-          ? a.promptWords - b.promptWords
-          : a[indexSort.key].localeCompare(b[indexSort.key]);
-      return indexSort.dir === 'asc' ? cmp : -cmp;
-    });
-  }, [allProjects, indexSort]);
+  }, [allProjects, filter, selectedGenre, selectedToolId, savedIds, searchQuery, sortMode]);
 
   const activeProject = useMemo(
     () => allProjects.find((p) => p.id === activeProjectId) ?? null,
     [allProjects, activeProjectId]
   );
+
+  const footerTrendingGames = useMemo(() => {
+    return allProjects
+      .filter((p) => p.category === 'Game' && Boolean(p.imageUrl))
+      .sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0) || a.title.localeCompare(b.title))
+      .slice(0, 6);
+  }, [allProjects]);
 
   const toggleSave = (id: string) => {
     const isCurrentlySaved = savedIds.includes(id);
@@ -235,6 +297,12 @@ export default function App() {
         });
       }
     }
+  };
+
+  const toggleLike = (id: string) => {
+    setLikedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   const handleCreateSubmission = async (payload: SubmitProjectPayload) => {
@@ -306,15 +374,12 @@ export default function App() {
     setActiveProjectId(pool[nextIdx].id);
   };
 
-  const toggleIndexSort = (key: IndexSortKey) => {
-    setIndexSort((prev) =>
-      prev.key === key
-        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
-        : { key, dir: 'asc' }
-    );
+  const centerClickedTab = (el: HTMLButtonElement) => {
+    el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   };
 
   const userFirstName = user?.displayName?.split(' ')[0] || 'Account';
+  const userInitial = (user?.displayName?.[0] || user?.email?.[0] || 'U').toUpperCase();
 
   const filterItems: Array<{
     id: FilterMode;
@@ -324,150 +389,191 @@ export default function App() {
   }> = [
     { id: 'All', label: 'All Builds', count: filterCounts.All, icon: Layers },
     { id: 'Game', label: 'Games', count: filterCounts.Game, icon: Gamepad2 },
-    { id: 'App', label: 'Apps', count: filterCounts.App, icon: Sparkles },
+    { id: 'App', label: 'Apps', count: filterCounts.App, icon: LayoutGrid },
     { id: 'Dashboard', label: 'Dashboards', count: filterCounts.Dashboard, icon: LayoutDashboard },
-    { id: 'Interactive', label: 'Playable', count: filterCounts.Interactive, icon: Gamepad2 },
+    { id: 'Interactive', label: 'Playable', count: filterCounts.Interactive, icon: Play },
     { id: 'Community', label: 'Community', count: filterCounts.Community, icon: Users },
     { id: 'Saved', label: 'Saved', count: filterCounts.Saved, icon: Bookmark },
   ];
 
   const showSplitHome =
-    filter === 'All' && sortMode === 'curated' && !searchQuery.trim() && filteredProjects.length > 8;
-  const latestUploads = showSplitHome ? filteredProjects.slice(0, 8) : filteredProjects;
-  const moreBuilds = showSplitHome ? filteredProjects.slice(8) : [];
+    filter === 'All' &&
+    selectedGenre === 'All' &&
+    !selectedToolId &&
+    sortMode === 'curated' &&
+    !searchQuery.trim() &&
+    filteredProjects.some((p) => p.category === 'Game') &&
+    filteredProjects.some((p) => p.category !== 'Game');
+  const latestTotalCount = showSplitHome
+    ? filteredProjects.filter((p) => p.category === 'Game').length
+    : filteredProjects.length;
+  const latestUploads = showSplitHome
+    ? filteredProjects.filter((p) => p.category === 'Game').slice(0, visibleCount)
+    : filteredProjects.slice(0, visibleCount);
+  const hasMoreUploads = latestTotalCount > visibleCount;
+  const remainingCount = latestTotalCount - visibleCount;
+  const moreBuilds = showSplitHome
+    ? filteredProjects.filter((p) => p.category !== 'Game')
+    : [];
+
+  const handleSelectNav = (nextFilter: FilterMode, scrollTarget?: 'top' | 'wall') => {
+    setActiveView('discover');
+    setFilter(nextFilter);
+    if (nextFilter !== 'Game' && nextFilter !== 'All') {
+      setSelectedGenre('All');
+    }
+    if (scrollTarget === 'wall') {
+      window.setTimeout(() => {
+        document.getElementById('wall')?.scrollIntoView({ behavior: 'smooth' });
+      }, 40);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleOpenLeaderboard = () => {
+    setActiveView('leaderboard');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenShowcase = () => {
+    setActiveView('showcase');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
-    <div className="relative min-h-screen bg-[#F4F5FA] dark:bg-[#0B0C14] text-[#0F111A] dark:text-[#F8FAFC] flex flex-col transition-colors duration-200">
-      <GamingBackdrop />
-
-      {/* Sleek CrazyGames-inspired Top Navigation Bar */}
-      <header className="sticky top-0 z-40 h-16 bg-white/82 dark:bg-[#0B0C14]/78 backdrop-blur-xl border-b border-[#E2E5F1] dark:border-white/[0.08] transition-colors duration-200">
-        <div className="max-w-[1480px] mx-auto h-full px-5 md:px-8 flex items-center justify-between gap-6">
-          <a
-            href="#top"
+    <div className="min-h-screen bg-white dark:bg-[#060913] text-[#0A0F1D] dark:text-[#F1F5F9] flex flex-col transition-colors duration-200">
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-40 h-14 sm:h-16 bg-[#010514]/95 backdrop-blur-md">
+        <div className="w-full max-w-[1360px] mx-auto h-full px-3 sm:px-5 md:px-8 lg:px-12 grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-4">
+          {/* Left: Brand logo */}
+          <button
+            type="button"
             onClick={() => {
-              setFilter('All');
               setSearchQuery('');
+              setSelectedToolId(null);
+              setSelectedGenre('All');
+              handleSelectNav('All', 'top');
             }}
-            className="inline-flex items-center gap-2.5 font-display text-[19px] font-extrabold tracking-[-0.03em] text-[#0F111A] dark:text-white whitespace-nowrap shrink-0"
+            aria-label="Wall of Prompt home"
+            className="inline-flex items-center whitespace-nowrap shrink-0 rounded-lg py-1 hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
-            <span
-              aria-hidden="true"
-              className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#6842FF] to-[#38BDF8] flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(104,66,255,0.65)]"
-            >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white">
-                <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z" />
-              </svg>
-            </span>
-            <span>Wall of Prompt</span>
-          </a>
+            <BrandLogo className="text-white" />
+          </button>
 
-          {/* Primary nav links */}
+          {/* Center: Clean 3-option navigation (Discover, Showcase, Leaderboard) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-6 text-[14px] font-medium text-[#475569] dark:text-[#94A3B8]"
+            className="hidden md:flex items-center justify-center gap-8 lg:gap-11 text-[14px]"
           >
-            <a
-              href="#wall"
-              className="hover:text-[#6842FF] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
-            >
-              Discover
-            </a>
-            <a
-              href="#index"
-              className="hover:text-[#6842FF] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
-            >
-              Prompt Index
-            </a>
             <button
               type="button"
-              onClick={() => setFilter('Interactive')}
-              className="hover:text-[#6842FF] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+              onClick={() => {
+                setSelectedToolId(null);
+                setSelectedGenre('All');
+                handleSelectNav('All', 'top');
+              }}
+              className={`whitespace-nowrap transition-colors ${
+                activeView === 'discover'
+                  ? 'text-white font-semibold'
+                  : 'text-white/75 hover:text-white font-medium'
+              }`}
             >
-              Playable
+              Discover
             </button>
             <button
               type="button"
-              onClick={() => setFilter('Saved')}
-              className="hover:text-[#6842FF] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 tabular-nums"
+              onClick={handleOpenShowcase}
+              className={`whitespace-nowrap transition-colors ${
+                activeView === 'showcase'
+                  ? 'text-white font-semibold'
+                  : 'text-white/75 hover:text-white font-medium'
+              }`}
             >
-              Saved ({savedIds.length})
+              Showcase
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenLeaderboard}
+              className={`whitespace-nowrap transition-colors ${
+                activeView === 'leaderboard'
+                  ? 'text-white font-semibold'
+                  : 'text-white/75 hover:text-white font-medium'
+              }`}
+            >
+              Leaderboard
             </button>
           </nav>
 
-          {/* Compact Header Search + Actions */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="relative hidden sm:block w-48 xl:w-64">
-              <Search className="w-4 h-4 text-[#64748B] dark:text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search games & prompts"
-                aria-label="Search builds or prompts"
-                className="w-full pl-9 pr-8 py-1.5 text-[13px] rounded-xl bg-[#ECEFF8] dark:bg-white/[0.06] border border-transparent focus:border-[#6842FF] dark:focus:border-[#8B6CFF] focus:bg-white dark:focus:bg-[#151722] text-[#0F111A] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F111A] dark:hover:text-white"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {authReady &&
-              (user ? (
-                <button
-                  type="button"
-                  onClick={() => void signOutUser()}
-                  title={`Signed in as ${user.email ?? user.displayName ?? 'user'} — click to sign out`}
-                  className="inline-flex items-center gap-2 px-3 py-2 text-[13px] font-medium rounded-xl border border-[#E2E5F1] dark:border-white/[0.12] bg-white/70 dark:bg-white/[0.05] text-[#0F111A] dark:text-white hover:border-[#6842FF]/50 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span className="max-w-[92px] truncate">{userFirstName}</span>
-                  <LogOut className="w-3.5 h-3.5 opacity-75" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void signInWithGoogle()}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium rounded-xl border border-[#E2E5F1] dark:border-white/[0.12] bg-white/70 dark:bg-white/[0.05] text-[#0F111A] dark:text-white hover:border-[#6842FF]/50 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  <span>Log in</span>
-                </button>
-              ))}
-
+          {/* Right: Theme toggle + Submit prompt + Avatar */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-3 shrink-0 col-start-3">
             <button
               type="button"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[#E2E5F1] dark:border-white/[0.12] bg-white/70 dark:bg-white/[0.05] text-[#475569] dark:text-[#CBD5E1] hover:text-[#6842FF] dark:hover:text-[#A78BFA] hover:border-[#6842FF]/50 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6842FF]"
+              className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 hover:bg-white/20 text-white/90 hover:text-white ring-1 ring-white/20 transition-colors shrink-0"
             >
               {theme === 'dark' ? (
-                <Sun className="w-4 h-4" />
+                <Sun className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" />
               ) : (
-                <Moon className="w-4 h-4" />
+                <Moon className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" />
               )}
             </button>
 
             <button
               type="button"
               onClick={() => setSubmitOpen(true)}
-              className="px-4 py-2 text-[13px] font-semibold rounded-xl bg-[#6842FF] hover:bg-[#7C5CFF] text-white shadow-[0_6px_20px_-4px_rgba(104,66,255,0.65)] transition-all whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white hover:bg-[#F1F5F9] text-[#090D16] text-[11.5px] sm:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 shadow-sm"
             >
-              Submit Build
+              <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={2.5} />
+              <span className="hidden sm:inline">Submit prompt</span>
+              <span className="sm:hidden">Submit</span>
             </button>
+
+            {authReady ? (
+              user ? (
+                <button
+                  type="button"
+                  onClick={() => void signOutUser()}
+                  title={`Signed in as ${user.email ?? user.displayName ?? 'user'} — click to sign out`}
+                  aria-label="Account menu — sign out"
+                  className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full ring-2 ring-white/30 hover:ring-white/60 overflow-hidden transition-all shrink-0 bg-white/10 text-white"
+                >
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt={userFirstName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[11px] sm:text-[12px] font-bold">{userInitial}</span>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  title="Sign in with Google"
+                  aria-label="Sign in with Google"
+                  className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/12 hover:bg-white/22 text-white ring-1 ring-white/25 transition-colors shrink-0"
+                >
+                  <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+              )
+            ) : (
+              <span
+                aria-hidden="true"
+                className="inline-flex w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 ring-1 ring-white/20 shrink-0"
+              />
+            )}
           </div>
         </div>
       </header>
 
       {authError && (
-        <div className="relative z-20 max-w-[1480px] w-full mx-auto px-5 md:px-8 pt-4">
+        <div className="w-full max-w-[1360px] mx-auto px-5 md:px-8 lg:px-12 pt-4">
           <div
             role="alert"
             className="flex items-center justify-between gap-4 px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-[13px] text-rose-700 dark:text-rose-200"
@@ -485,357 +591,451 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content */}
-      <main id="top" className="relative z-10 flex-1">
-        <section
-          id="wall"
-          className="max-w-[1480px] mx-auto px-5 md:px-8 pt-6 md:pt-7 pb-20 scroll-mt-16"
-        >
-          {/* Category Filter Strip Immediately at Top */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 mb-7 border-b border-[#E2E5F1] dark:border-white/[0.08]">
-            <div
-              role="tablist"
-              aria-label="Filter projects by category"
-              className="flex flex-wrap items-center gap-2"
-            >
-              {filterItems.map((item) => {
-                const Icon = item.icon;
-                const active = filter === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setFilter(item.id)}
-                    className={`inline-flex items-center gap-2 px-3.5 py-2 text-[13px] font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 tabular-nums border ${
-                      active
-                        ? 'bg-[#6842FF] text-white border-transparent shadow-[0_6px_18px_-4px_rgba(104,66,255,0.65)]'
-                        : 'bg-white/85 dark:bg-[#151722]/85 text-[#475569] dark:text-[#CBD5E1] border-[#E2E5F1] dark:border-white/[0.08] hover:border-[#6842FF]/55 dark:hover:border-[#8B6CFF]/60 hover:text-[#0F111A] dark:hover:text-white'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{item.label}</span>
-                    <span
-                      className={`text-[11.5px] ${
-                        active ? 'text-white/80' : 'text-[#64748B] dark:text-[#64748B]'
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+      <main id="top" className="flex-1 bg-white dark:bg-[#060913] transition-colors duration-200">
+        {activeView === 'leaderboard' ? (
+          <Leaderboard
+            projects={allProjects}
+            onOpenProject={(p) => setActiveProjectId(p.id)}
+          />
+        ) : activeView === 'showcase' ? (
+          <ShowcaseSection
+            projects={allProjects}
+            savedIds={savedIds}
+            onToggleSave={toggleSave}
+            onOpenProject={(p) => setActiveProjectId(p.id)}
+          />
+        ) : (
+          <>
+            <AiToolsHeader
+              projects={allProjects}
+              selectedToolId={selectedToolId}
+              searchQuery={searchQuery}
+              searchInputRef={searchInputRef}
+              onSearchChange={(val) => {
+                setSearchQuery(val);
+                if (activeView !== 'discover' && val.trim()) {
+                  setActiveView('discover');
+                }
+              }}
+              onSelectTool={setSelectedToolId}
+              onOpenProject={(project) => setActiveProjectId(project.id)}
+            />
 
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="relative flex-1 sm:hidden">
-                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search builds"
-                  aria-label="Search builds or prompts"
-                  className="w-full pl-8.5 pr-8 py-2 text-[13px] rounded-xl bg-white dark:bg-[#151722] border border-[#E2E5F1] dark:border-white/[0.09] text-[#0F111A] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#6842FF]"
+            {!searchQuery.trim() && !selectedToolId && (
+              <>
+                <ProductOfTheMonth
+                  projects={allProjects}
+                  onOpenProject={(project) => setActiveProjectId(project.id)}
                 />
-              </div>
-
-              <select
-                value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as SortMode)}
-                aria-label="Sort builds"
-                className="px-3.5 py-2 text-[13px] font-medium rounded-xl bg-white/90 dark:bg-[#151722]/90 border border-[#E2E5F1] dark:border-white/[0.09] text-[#0F111A] dark:text-white focus:outline-none focus:border-[#6842FF] shrink-0"
-              >
-                <option value="curated">Featured order</option>
-                <option value="shortest">Shortest prompt</option>
-                <option value="title">Title A–Z</option>
-              </select>
-
-              {(filter !== 'All' || searchQuery.trim()) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilter('All');
-                    setSearchQuery('');
-                  }}
-                  className="text-[13px] font-medium text-[#6842FF] dark:text-[#A78BFA] hover:underline whitespace-nowrap shrink-0 px-2"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Main Game / App / Dashboard Discovery Grids */}
-          {filteredProjects.length > 0 ? (
-            <div className="space-y-12">
-              <div>
-                <div className="flex items-center justify-between gap-4 mb-4">
-                  <h1 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.025em] text-[#0F111A] dark:text-white">
-                    {showSplitHome
-                      ? 'Latest game uploads'
-                      : filter === 'All'
-                        ? 'All builds'
-                        : `${filterItems.find((i) => i.id === filter)?.label ?? filter}`}
-                  </h1>
-                  <div className="flex items-center gap-4 shrink-0">
-                    <span className="text-[13px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                      Showing {latestUploads.length}{' '}
-                      {latestUploads.length === 1 ? 'build' : 'builds'}
-                    </span>
-                    {showSplitHome && (
-                      <button
-                        type="button"
-                        onClick={() => setFilter('Game')}
-                        className="text-[13px] font-semibold text-[#6842FF] dark:text-[#A78BFA] hover:underline whitespace-nowrap"
-                      >
-                        View all games
-                      </button>
-                    )}
-                  </div>
+                <div className="hidden sm:block">
+                  <FeaturedRankedSection
+                    projects={allProjects}
+                    savedIds={savedIds}
+                    likedIds={likedIds}
+                    onToggleSave={toggleSave}
+                    onToggleLike={toggleLike}
+                    onOpenProject={(project) => setActiveProjectId(project.id)}
+                    onViewAll={() => {
+                      document.getElementById('wall')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  />
                 </div>
+              </>
+            )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                  {latestUploads.map((project) => {
-                    const isOwner = Boolean(
-                      project.isUserSubmitted && user && project.ownerId === user.uid
-                    );
+            <section
+              id="wall"
+              className="w-full max-w-[1360px] mx-auto px-3 sm:px-5 md:px-8 lg:px-12 pt-3 sm:pt-5 pb-6 sm:pb-8 scroll-mt-16 space-y-3.5 sm:space-y-5"
+            >
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Filter projects by category"
+                  className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth"
+                >
+                  {filterItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = filter === item.id;
                     return (
-                      <ProjectCard
-                        key={project.id}
-                        project={project}
-                        isSaved={savedIds.includes(project.id)}
-                        canEditImage={isOwner}
-                        onToggleSave={toggleSave}
-                        onOpen={(p) => setActiveProjectId(p.id)}
-                        onUpdateImage={isOwner ? handleUpdateProjectImage : undefined}
-                      />
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={(e) => {
+                          setFilter(item.id);
+                          if (item.id !== 'Game' && item.id !== 'All') {
+                            setSelectedGenre('All');
+                          }
+                          centerClickedTab(e.currentTarget);
+                        }}
+                        className={`inline-flex items-center gap-2 px-3.5 py-2 text-[12.5px] font-semibold rounded-full transition-all whitespace-nowrap shrink-0 tabular-nums border ${
+                          active
+                            ? 'bg-[#090D16] dark:bg-white text-white dark:text-[#090D16] border-transparent'
+                            : 'bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-white/15 hover:border-[#090D16]/40 dark:hover:border-white/35 hover:text-[#090D16] dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{item.label}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none ${
+                            active
+                              ? 'bg-white/20 dark:bg-black/15 text-white dark:text-[#090D16]'
+                              : 'bg-[#F1F5F9] dark:bg-white/10 text-[#475569] dark:text-[#CBD5E1]'
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <select
+                    value={sortMode}
+                    onChange={(e) => setSortMode(e.target.value as SortMode)}
+                    aria-label="Sort builds"
+                    className="px-3.5 py-2 text-[12.5px] font-semibold rounded-full bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-white/15 text-[#090D16] dark:text-white focus:outline-none focus:border-[#090D16] dark:focus:border-white/40 shrink-0"
+                  >
+                    <option value="curated">Featured order</option>
+                    <option value="popular">Most played</option>
+                    <option value="shortest">Shortest prompt</option>
+                    <option value="title">Title A–Z</option>
+                  </select>
+
+                  {(filter !== 'All' ||
+                    selectedGenre !== 'All' ||
+                    selectedToolId ||
+                    searchQuery.trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilter('All');
+                        setSelectedGenre('All');
+                        setSelectedToolId(null);
+                        setSearchQuery('');
+                      }}
+                      className="text-[12.5px] font-semibold text-[#090D16] dark:text-[#69C8FF] hover:underline whitespace-nowrap shrink-0 px-1.5"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {moreBuilds.length > 0 && (
-                <div>
-                  <div className="flex items-center justify-between gap-4 mb-4">
-                    <h2 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.025em] text-[#0F111A] dark:text-white">
-                      More builds
-                    </h2>
-                    <span className="text-[13px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                      {moreBuilds.length} {moreBuilds.length === 1 ? 'build' : 'builds'}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {moreBuilds.map((project) => {
-                      const isOwner = Boolean(
-                        project.isUserSubmitted && user && project.ownerId === user.uid
-                      );
-                      return (
-                        <ProjectCard
-                          key={project.id}
-                          project={project}
-                          isSaved={savedIds.includes(project.id)}
-                          canEditImage={isOwner}
-                          onToggleSave={toggleSave}
-                          onOpen={(p) => setActiveProjectId(p.id)}
-                          onUpdateImage={isOwner ? handleUpdateProjectImage : undefined}
-                        />
-                      );
-                    })}
-                  </div>
+              {(filter === 'Game' || selectedGenre !== 'All') && availableGenres.length > 0 && (
+                <div
+                  aria-label="Filter games by genre"
+                  className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth"
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      setSelectedGenre('All');
+                      centerClickedTab(e.currentTarget);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+                      selectedGenre === 'All'
+                        ? 'bg-[#090D16] dark:bg-white text-white dark:text-[#090D16] border-transparent'
+                        : 'bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-white/15 hover:border-[#090D16]/40 dark:hover:border-white/35'
+                    }`}
+                  >
+                    All genres
+                  </button>
+                  {availableGenres.map(([genre, count]) => {
+                    const active = selectedGenre === genre;
+                    return (
+                      <button
+                        key={genre}
+                        type="button"
+                        onClick={(e) => {
+                          setSelectedGenre(genre);
+                          centerClickedTab(e.currentTarget);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                          active
+                            ? 'bg-[#090D16] dark:bg-white text-white dark:text-[#090D16] border-transparent'
+                            : 'bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-white/15 hover:border-[#090D16]/40 dark:hover:border-white/35'
+                        }`}
+                      >
+                        <span>{genre}</span>
+                        <span className={active ? 'opacity-75' : 'text-[#64748B] dark:text-[#94A3B8]'}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-[#E2E5F1] dark:border-white/[0.09] bg-white/90 dark:bg-[#151722]/90 backdrop-blur-sm px-6 py-16 text-center space-y-3">
-              <h2 className="font-display text-xl font-bold text-[#0F111A] dark:text-white">
-                {filter === 'Saved'
-                  ? 'No saved builds yet'
-                  : filter === 'Community'
-                    ? 'No community submissions yet'
-                    : 'No builds match your current filters'}
-              </h2>
-              <p className="text-[14px] text-[#475569] dark:text-[#94A3B8] max-w-md mx-auto">
-                {filter === 'Saved'
-                  ? 'Click the bookmark icon on any card to collect favorite prompts here.'
-                  : filter === 'Community'
-                    ? 'Submit your own website, game, or app link with its prompt to populate this view.'
-                    : 'Try broadening your search term or clearing the active filter.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setFilter('All');
-                  setSearchQuery('');
-                }}
-                className="mt-1 px-4 py-2 text-[13px] font-semibold rounded-xl bg-[#6842FF] text-white hover:bg-[#7C5CFF] transition-colors"
-              >
-                Show all builds
-              </button>
-            </div>
-          )}
-        </section>
 
-        {/* Prompt Index Directory */}
-        <section
-          id="index"
-          className="max-w-[1480px] mx-auto px-5 md:px-8 py-14 border-t border-[#E2E5F1] dark:border-white/[0.08] scroll-mt-16"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
-            <div>
-              <h2 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#0F111A] dark:text-white">
-                Prompt index
-              </h2>
-              <p className="text-[14px] text-[#475569] dark:text-[#94A3B8] mt-1">
-                Directory of every build and its prompt word count. Select any row to launch or inspect.
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[#E2E5F1] dark:border-white/[0.08] bg-white/85 dark:bg-[#151722]/80 backdrop-blur-sm overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[700px]">
-              <thead>
-                <tr className="border-b border-[#E2E5F1] dark:border-white/[0.08] text-[12.5px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-                  <th className="py-3.5 pl-5 pr-4 w-16">
-                    <button
-                      type="button"
-                      onClick={() => toggleIndexSort('index')}
-                      className="inline-flex items-center gap-1 hover:text-[#0F111A] dark:hover:text-white transition-colors whitespace-nowrap"
-                    >
-                      No.
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-3.5 px-4">
-                    <button
-                      type="button"
-                      onClick={() => toggleIndexSort('title')}
-                      className="inline-flex items-center gap-1 hover:text-[#0F111A] dark:hover:text-white transition-colors whitespace-nowrap"
-                    >
-                      Project
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-3.5 px-4">
-                    <button
-                      type="button"
-                      onClick={() => toggleIndexSort('category')}
-                      className="inline-flex items-center gap-1 hover:text-[#0F111A] dark:hover:text-white transition-colors whitespace-nowrap"
-                    >
-                      Category
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-3.5 px-4">Creator</th>
-                  <th className="py-3.5 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => toggleIndexSort('promptWords')}
-                      className="inline-flex items-center gap-1 hover:text-[#0F111A] dark:hover:text-white transition-colors whitespace-nowrap ml-auto"
-                    >
-                      Words
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-3.5 pl-4 pr-5 text-right">Released</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#ECEFF8] dark:divide-white/[0.06] text-[14px]">
-                {indexedProjects.map((project) => (
-                  <tr
-                    key={project.id}
-                    onClick={() => setActiveProjectId(project.id)}
-                    className="group cursor-pointer hover:bg-[#6842FF]/[0.06] dark:hover:bg-[#6842FF]/[0.12] transition-colors"
-                  >
-                    <td className="py-3.5 pl-5 pr-4 font-mono text-[12.5px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                      {project.index}
-                    </td>
-                    <td className="py-3.5 px-4 font-semibold text-[#0F111A] dark:text-white">
-                      <span className="inline-flex items-center gap-2.5">
-                        {project.title}
-                        {project.demoKey && (
-                          <span className="text-[12.5px] font-medium text-[#6842FF] dark:text-[#38BDF8]">
-                            Playable
-                          </span>
-                        )}
-                        {project.websiteUrl && (
-                          <a
-                            href={project.websiteUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            aria-label={`Open ${project.title} website`}
-                            className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#6842FF] dark:text-[#A78BFA] hover:underline"
+              {filteredProjects.length > 0 ? (
+                <div id="latest" className="space-y-5 sm:space-y-7 scroll-mt-20">
+                  <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4 mb-2.5 sm:mb-4">
+                      <h2 className="font-display text-[20px] sm:text-[24px] font-bold tracking-[-0.025em] leading-tight text-[#0A0F1D] dark:text-white">
+                        {showSplitHome
+                          ? 'Latest game uploads'
+                          : selectedGenre !== 'All'
+                            ? `${selectedGenre} games`
+                            : filter === 'All'
+                              ? 'All builds'
+                              : `${filterItems.find((i) => i.id === filter)?.label ?? filter}`}
+                      </h2>
+                      <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0">
+                        <span className="text-[12px] sm:text-[12.5px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                          Showing {latestUploads.length}{' '}
+                          {latestUploads.length === 1 ? 'build' : 'builds'}
+                        </span>
+                        {showSplitHome && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectNav('Game', 'wall')}
+                            className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13px] font-semibold text-[#0A0F1D] dark:text-white hover:underline whitespace-nowrap"
                           >
-                            Link
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
+                            <span>View all {filterCounts.Game} games</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
                         )}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-[#475569] dark:text-[#94A3B8]">
-                      {project.category}
-                    </td>
-                    <td className="py-3.5 px-4 text-[#475569] dark:text-[#94A3B8]">
-                      {project.author}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono text-[13px] text-[#0F111A] dark:text-white tabular-nums">
-                      {project.promptWords}
-                    </td>
-                    <td className="py-3.5 pl-4 pr-5 text-right text-[13px] text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
-                      {project.released}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-0 sm:gap-x-4 sm:gap-y-6">
+                      {latestUploads.map((project) => {
+                        const isOwner = Boolean(
+                          project.isUserSubmitted && user && project.ownerId === user.uid
+                        );
+                        return (
+                          <ProjectCard
+                            key={project.id}
+                            project={project}
+                            isSaved={savedIds.includes(project.id)}
+                            isLiked={likedIds.includes(project.id)}
+                            likeCount={likedIds.includes(project.id) ? 1 : 0}
+                            canEditImage={isOwner}
+                            onToggleSave={toggleSave}
+                            onToggleLike={toggleLike}
+                            onOpen={(p) => setActiveProjectId(p.id)}
+                            onUpdateImage={isOwner ? handleUpdateProjectImage : undefined}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    {hasMoreUploads && (
+                      <div className="mt-5 sm:mt-6 flex flex-col items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setVisibleCount((c) => c + 20)}
+                          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-white/15 hover:border-[#090D16]/40 dark:hover:border-white/35 text-[#090D16] dark:text-white text-[13.5px] font-semibold transition-all shadow-sm hover:shadow-md"
+                        >
+                          <span>
+                            Show more ({Math.min(20, remainingCount)} of {remainingCount} left)
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {moreBuilds.length > 0 && (
+                    <div>
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4 mb-2.5 sm:mb-4">
+                        <h2 className="font-display text-[20px] sm:text-[24px] font-bold tracking-[-0.025em] leading-tight text-[#0A0F1D] dark:text-white">
+                          Apps &amp; dashboards
+                        </h2>
+                        <span className="text-[12px] sm:text-[12.5px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                          Showing {moreBuilds.length} {moreBuilds.length === 1 ? 'build' : 'builds'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-0 sm:gap-x-4 sm:gap-y-6">
+                        {moreBuilds.map((project) => {
+                          const isOwner = Boolean(
+                            project.isUserSubmitted && user && project.ownerId === user.uid
+                          );
+                          return (
+                            <ProjectCard
+                              key={project.id}
+                              project={project}
+                              isSaved={savedIds.includes(project.id)}
+                              isLiked={likedIds.includes(project.id)}
+                              likeCount={likedIds.includes(project.id) ? 1 : 0}
+                              canEditImage={isOwner}
+                              onToggleSave={toggleSave}
+                              onToggleLike={toggleLike}
+                              onOpen={(p) => setActiveProjectId(p.id)}
+                              onUpdateImage={isOwner ? handleUpdateProjectImage : undefined}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-white dark:bg-[#0F172A] px-6 py-16 text-center space-y-3">
+                  <h2 className="font-display text-xl font-bold text-[#0A0F1D] dark:text-white">
+                    {filter === 'Saved'
+                      ? 'No saved builds yet'
+                      : filter === 'Community'
+                        ? 'No community submissions yet'
+                        : 'No builds match your current filters'}
+                  </h2>
+                  <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8] max-w-md mx-auto">
+                    {filter === 'Saved'
+                      ? 'Bookmark any build card to keep favorite prompts organized here.'
+                      : filter === 'Community'
+                        ? 'Submit a website, game, or app link with its prompt to populate this view.'
+                        : 'Try broadening your search query or clearing the active filter.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilter('All');
+                      setSelectedGenre('All');
+                      setSelectedToolId(null);
+                      setSearchQuery('');
+                    }}
+                    className="mt-1 px-5 py-2.5 text-[13px] font-bold rounded-full bg-[#090D16] dark:bg-white hover:bg-[#1E293B] dark:hover:bg-[#E2E8F0] text-white dark:text-[#090D16] transition-all"
+                  >
+                    Show all builds
+                  </button>
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="relative z-10 border-t border-[#E2E5F1] dark:border-white/[0.08] py-8 bg-white/50 dark:bg-[#0B0C14]/60 backdrop-blur-sm">
-        <div className="max-w-[1480px] mx-auto px-5 md:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-          <div className="flex flex-wrap items-center gap-5">
-            <span className="font-display text-[15px] font-extrabold tracking-[-0.02em] text-[#0F111A] dark:text-white">
-              Wall of Prompt
-            </span>
-            <span>© 2026 Wall of Prompt</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <button
-              type="button"
-              onClick={() => setFilter('Game')}
-              className="hover:text-[#6842FF] dark:hover:text-[#A78BFA] transition-colors"
-            >
-              Games
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter('App')}
-              className="hover:text-[#6842FF] dark:hover:text-[#A78BFA] transition-colors"
-            >
-              Apps
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter('Dashboard')}
-              className="hover:text-[#6842FF] dark:hover:text-[#A78BFA] transition-colors"
-            >
-              Dashboards
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubmitOpen(true)}
-              className="hover:text-[#6842FF] dark:hover:text-[#A78BFA] transition-colors"
-            >
-              Submit Build
-            </button>
+      <footer className="relative border-t border-[#E2E8F0] dark:border-white/10 pt-8 pb-28 sm:pt-10 sm:pb-24 bg-[#F8FAFC] dark:bg-[#040914] transition-colors duration-200 overflow-hidden">
+        {/* Subtle top electric-blue hairline glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#38BDF8]/45 to-transparent"
+        />
+
+        <div className="w-full max-w-[1360px] mx-auto px-4 sm:px-5 md:px-8 lg:px-12">
+          {/* Trending games strip in footer */}
+          {footerTrendingGames.length > 0 && (
+            <div className="pb-8 mb-6 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#EFF6FF] dark:bg-[#1D6BFF]/18 border border-[#BFDBFE] dark:border-[#38BDF8]/30 text-[#0284C7] dark:text-[#69C8FF] shrink-0">
+                    <Flame className="w-4 h-4" />
+                  </span>
+                  <h2 className="font-display text-[17px] sm:text-[19px] font-bold tracking-[-0.02em] text-[#0A0F1D] dark:text-white truncate">
+                    Trending games
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleOpenLeaderboard}
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0284C7] dark:text-[#69C8FF] hover:underline whitespace-nowrap shrink-0"
+                >
+                  <span>Full leaderboard</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-3.5">
+                {footerTrendingGames.map((game, idx) => (
+                  <button
+                    key={`footer-trending-${game.id}`}
+                    type="button"
+                    onClick={() => setActiveProjectId(game.id)}
+                    className="group text-left rounded-xl overflow-hidden bg-white dark:bg-[#08152E]/85 border border-[#E2E8F0] dark:border-white/[0.09] hover:border-[#38BDF8]/55 shadow-[0_6px_18px_-14px_rgba(15,23,42,0.18)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#040D21]">
+                      {game.imageUrl && (
+                        <img
+                          src={game.imageUrl}
+                          alt={game.imageAlt ?? game.title}
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      )}
+                      <span className="absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-[#040D21]/82 backdrop-blur-md border border-white/15 font-mono text-[10px] font-bold text-[#7DD3FC] tabular-nums">
+                        #{idx + 1}
+                      </span>
+                    </div>
+
+                    <div className="p-2.5 flex flex-col gap-1 flex-1 w-full min-w-0">
+                      <span className="text-[13px] font-bold text-[#0A0F1D] dark:text-white group-hover:text-[#0284C7] dark:group-hover:text-[#7DD3FC] transition-colors truncate">
+                        {game.title}
+                      </span>
+                      <span className="mt-auto flex items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                        <span className="truncate">{game.genre ?? game.category}</span>
+                        {(game.plays ?? 0) > 0 && (
+                          <span className="inline-flex items-center gap-0.5 font-semibold text-[#0A0F1D] dark:text-white tabular-nums shrink-0">
+                            <Play className="w-2.5 h-2.5 fill-[#0284C7] text-[#0284C7] dark:fill-[#69C8FF] dark:text-[#69C8FF]" />
+                            {(game.plays ?? 0).toLocaleString()}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Brand & links row */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 text-[12.5px] text-[#64748B] dark:text-[#94A3B8]">
+            <div className="flex flex-wrap items-center gap-4">
+              <BrandLogo compact className="text-[#0A0F1D] dark:text-white" />
+              <span>© 2026 Wall of Prompt</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-5 font-medium">
+              <button
+                type="button"
+                onClick={() => handleSelectNav('Game', 'wall')}
+                className="hover:text-[#0A0F1D] dark:hover:text-white transition-colors"
+              >
+                Games
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectNav('App', 'wall')}
+                className="hover:text-[#0A0F1D] dark:hover:text-white transition-colors"
+              >
+                Apps
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectNav('Dashboard', 'wall')}
+                className="hover:text-[#0A0F1D] dark:hover:text-white transition-colors"
+              >
+                Dashboards
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenLeaderboard}
+                className="hover:text-[#0A0F1D] dark:hover:text-white transition-colors"
+              >
+                Leaderboard
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubmitOpen(true)}
+                className="hover:text-[#0A0F1D] dark:hover:text-white transition-colors"
+              >
+                Submit prompt
+              </button>
+            </div>
           </div>
         </div>
       </footer>
+
+      {/* Glassmorphism bottom bar matching banner theme across all views */}
+      <BottomDock
+        activeView={activeView}
+        activeFilter={filter}
+        savedCount={savedIds.length}
+        onSelectFilter={(next) => handleSelectNav(next, next === 'All' ? 'top' : 'wall')}
+        onOpenShowcase={handleOpenShowcase}
+      />
 
       <ProjectModal
         project={activeProject}

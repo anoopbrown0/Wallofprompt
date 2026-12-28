@@ -2,203 +2,124 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-}
-
-:root {
-  --grid-dot-color: rgba(15, 23, 42, 0.22);
-}
-
-.dark {
-  --grid-dot-color: rgba(167, 139, 250, 0.34);
+  --font-cursive: "Dancing Script", "Apple Chancery", cursive;
 }
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-    font-size: 15.5px;
-    font-family: var(--font-sans);
+  :root {
+    --grid-dot-color: rgba(15, 23, 42, 0.08);
+    color-scheme: light;
   }
 
-  @media (min-width: 768px) {
-    html {
-      font-size: 16px;
-    }
+  .dark {
+    --grid-dot-color: rgba(255, 255, 255, 0.08);
+    color-scheme: dark;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     overflow-x: hidden;
   }
-
-  h1, h2, h3, h4 {
-    font-family: var(--font-display);
-  }
 }
 
-.text-balance {
-  text-wrap: balance;
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Minimal modern scrollbars */
-::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(104, 66, 255, 0.22);
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(104, 66, 255, 0.38);
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 92, 246, 0.48);
-}
-
-/* Subtle ambient aurora motion (compositor-only transforms) */
-@keyframes aurora-drift-a {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(8%, 6%, 0) scale(1.08);
-  }
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes aurora-drift-b {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-7%, 9%, 0) scale(1.1);
-  }
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes aurora-drift-c {
-  0% {
-    transform: translate3d(-3%, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(5%, -6%, 0) scale(1.06);
-  }
-  100% {
-    transform: translate3d(-3%, 0, 0) scale(1);
-  }
-}
-
-.animate-aurora-a {
-  animation: aurora-drift-a 24s ease-in-out infinite;
-  will-change: transform;
-}
-
-.animate-aurora-b {
-  animation: aurora-drift-b 30s ease-in-out infinite;
-  will-change: transform;
-}
-
-.animate-aurora-c {
-  animation: aurora-drift-c 36s ease-in-out infinite;
-  will-change: transform;
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes modal-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.98);
+    transform: translateY(10px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
 .animate-modal-enter {
-  animation: modal-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modal-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes hero-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-hero-progress {
+  transform-origin: left center;
+  animation: hero-progress 8500ms linear forwards;
+}
+
+@keyframes hero-card-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.animate-hero-card-float {
+  animation: hero-card-float 4.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .animate-aurora-a,
-  .animate-aurora-b,
-  .animate-aurora-c,
-  .animate-modal-enter {
+  .animate-hero-card-float {
     animation: none;
   }
 }
 
-/* Gaming-grade slider controls for interactive demos */
-input[type="range"].studio-slider {
+input[type='range'].studio-range {
   -webkit-appearance: none;
   appearance: none;
-  width: 100%;
   height: 4px;
-  background: rgba(15, 23, 42, 0.14);
-  border-radius: 9999px;
+  background: rgba(24, 24, 27, 0.2);
+  border-radius: 999px;
   outline: none;
 }
 
-.dark input[type="range"].studio-slider {
-  background: rgba(255, 255, 255, 0.16);
+.dark input[type='range'].studio-range {
+  background: rgba(228, 228, 231, 0.22);
 }
 
-input[type="range"].studio-slider::-webkit-slider-thumb {
+input[type='range'].studio-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: #6842FF;
-  border: 2px solid #FFFFFF;
-  box-shadow: 0 0 0 3px rgba(104, 66, 255, 0.22);
-  cursor: pointer;
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.dark input[type="range"].studio-slider::-webkit-slider-thumb {
-  background: #8B6CFF;
-  border: 2px solid #0B0C14;
-  box-shadow: 0 0 0 3px rgba(139, 108, 255, 0.28);
-}
-
-input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.16);
-}
-
-input[type="range"].studio-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: #6842FF;
-  border: 2px solid #FFFFFF;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #e4e4e7;
+  border: 2px solid #09090b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
 
-.dark input[type="range"].studio-slider::-moz-range-thumb {
-  background: #8B6CFF;
-  border: 2px solid #0B0C14;
+input[type='range'].studio-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #e4e4e7;
+  border: 2px solid #09090b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
 }

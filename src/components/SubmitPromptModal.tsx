@@ -161,14 +161,14 @@ export function SubmitPromptModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#05060C]/75 dark:bg-[#05060C]/85 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 dark:bg-black/85 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="submit-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#131521] border border-[#E2E5F1] dark:border-white/[0.12] shadow-[0_32px_90px_-24px_rgba(104,66,255,0.45)] animate-modal-enter"
+        className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111115] border border-[#E4E4E7] dark:border-white/[0.12] shadow-[0_32px_90px_-24px_rgba(0,0,0,0.88)] animate-modal-enter"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-4 px-7 py-5 border-b border-[#E2E5F1] dark:border-white/[0.08]">
@@ -197,7 +197,7 @@ export function SubmitPromptModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2.5 text-[14px] font-semibold rounded-xl bg-[#6842FF] hover:bg-[#7C5CFF] text-white transition-colors"
+              className="px-6 py-2.5 text-[14px] font-bold rounded-xl bg-[#09090B] hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:hover:bg-white text-white dark:text-[#09090B] transition-all"
             >
               Return to Gallery
             </button>
@@ -220,7 +220,7 @@ export function SubmitPromptModal({
               <button
                 type="button"
                 onClick={() => void signInWithGoogle()}
-                className="inline-flex items-center gap-2 px-6 py-2.5 text-[14px] font-semibold rounded-xl bg-[#6842FF] hover:bg-[#7C5CFF] text-white shadow-[0_8px_22px_-6px_rgba(104,66,255,0.65)] transition-all"
+                className="inline-flex items-center gap-2 px-6 py-2.5 text-[14px] font-bold rounded-xl bg-[#09090B] hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:hover:bg-white text-white dark:text-[#09090B] transition-all"
               >
                 <LogIn className="w-4 h-4" />
                 Continue with Google
@@ -243,7 +243,7 @@ export function SubmitPromptModal({
                     setError('');
                   }}
                   placeholder="e.g. Meridian Clock"
-                  className="w-full px-3.5 py-2.5 text-[14.5px] rounded-xl bg-[#F4F5FA] dark:bg-[#0B0C14] border border-[#E2E5F1] dark:border-white/[0.12] text-[#0F111A] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#6842FF] dark:focus:border-[#8B6CFF]"
+                  className="w-full px-3.5 py-2.5 text-[14.5px] rounded-xl bg-[#F4F4F5] dark:bg-[#08080A] border border-[#E4E4E7] dark:border-white/[0.12] text-[#09090B] dark:text-white placeholder:text-[#71717A] focus:outline-none focus:border-[#09090B] dark:focus:border-white/40"
                 />
               </label>
 
@@ -257,7 +257,7 @@ export function SubmitPromptModal({
                   value={author}
                   onChange={(e) => setAuthor(e.target.value)}
                   placeholder="Your display name"
-                  className="w-full px-3.5 py-2.5 text-[14.5px] rounded-xl bg-[#F4F5FA] dark:bg-[#0B0C14] border border-[#E2E5F1] dark:border-white/[0.12] text-[#0F111A] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#6842FF] dark:focus:border-[#8B6CFF]"
+                  className="w-full px-3.5 py-2.5 text-[14.5px] rounded-xl bg-[#F4F4F5] dark:bg-[#08080A] border border-[#E4E4E7] dark:border-white/[0.12] text-[#09090B] dark:text-white placeholder:text-[#71717A] focus:outline-none focus:border-[#09090B] dark:focus:border-white/40"
                 />
               </label>
             </div>
@@ -278,7 +278,7 @@ export function SubmitPromptModal({
                     setError('');
                   }}
                   placeholder="https://your-project.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-[14.5px] rounded-xl bg-[#F4F5FA] dark:bg-[#0B0C14] border border-[#E2E5F1] dark:border-white/[0.12] text-[#0F111A] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#6842FF] dark:focus:border-[#8B6CFF]"
+                  className="w-full pl-10 pr-3.5 py-2.5 text-[14.5px] rounded-xl bg-[#F4F4F5] dark:bg-[#08080A] border border-[#E4E4E7] dark:border-white/[0.12] text-[#09090B] dark:text-white placeholder:text-[#71717A] focus:outline-none focus:border-[#09090B] dark:focus:border-white/40"
                 />
               </div>
             </label>
@@ -348,17 +348,17 @@ export function SubmitPromptModal({
                   }}
                   className={`w-full rounded-xl border border-dashed px-5 py-6 text-center transition-colors flex flex-col items-center justify-center gap-2 ${
                     isDraggingImage
-                      ? 'border-[#6842FF] bg-[#6842FF]/[0.1]'
-                      : 'border-[#CBD5E1] dark:border-white/[0.18] bg-[#F4F5FA] dark:bg-[#0B0C14] hover:border-[#6842FF]/70 dark:hover:border-[#8B6CFF]/70'
+                      ? 'border-[#09090B] dark:border-white/60 bg-black/[0.04] dark:bg-white/[0.06]'
+                      : 'border-[#D4D4D8] dark:border-white/[0.18] bg-[#F4F4F5] dark:bg-[#08080A] hover:border-[#09090B]/50 dark:hover:border-white/[0.36]'
                   }`}
                 >
-                  <ImagePlus className="w-5 h-5 text-[#6842FF] dark:text-[#A78BFA]" />
-                  <span className="text-[14px] font-medium text-[#0F111A] dark:text-white">
+                  <ImagePlus className="w-5 h-5 text-[#18181B] dark:text-[#E4E4E7]" />
+                  <span className="text-[14px] font-medium text-[#09090B] dark:text-white">
                     {isProcessingImage
                       ? 'Optimizing image...'
                       : 'Click to upload or drag an image here'}
                   </span>
-                  <span className="text-[12.5px] text-[#64748B] dark:text-[#94A3B8]">
+                  <span className="text-[12.5px] text-[#71717A] dark:text-[#A1A1AA]">
                     Shown directly on the project card and viewer
                   </span>
                 </button>
@@ -366,10 +366,10 @@ export function SubmitPromptModal({
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-[13px] font-medium text-[#1E293B] dark:text-[#CBD5E1] block">
+              <span className="text-[13px] font-medium text-[#18181B] dark:text-[#E4E4E7] block">
                 Category
               </span>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#ECEFF8] dark:bg-[#0B0C14] border border-[#E2E5F1] dark:border-white/[0.08]">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F4F5] dark:bg-[#08080A] border border-[#E4E4E7] dark:border-white/[0.08]">
                 {CATEGORIES.map((cat) => (
                   <button
                     key={cat}
@@ -377,8 +377,8 @@ export function SubmitPromptModal({
                     onClick={() => setCategory(cat)}
                     className={`py-2 text-[13px] font-semibold rounded-lg transition-colors whitespace-nowrap ${
                       category === cat
-                        ? 'bg-[#6842FF] text-white'
-                        : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F111A] dark:hover:text-white'
+                        ? 'bg-[#09090B] dark:bg-[#F4F4F5] text-white dark:text-[#09090B]'
+                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-white'
                     }`}
                   >
                     {cat}
@@ -400,7 +400,7 @@ export function SubmitPromptModal({
                   setError('');
                 }}
                 placeholder="What does the finished build let someone do?"
-                className="w-full px-3.5 py-2.5 text-[14.5px] rounded-xl bg-[#F4F5FA] dark:bg-[#0B0C14] border border-[#E2E5F1] dark:border-white/[0.12] text-[#0F111A] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#6842FF] dark:focus:border-[#8B6CFF]"
+                className="w-full px-3.5 py-2.5 text-[14.5px] rounded-xl bg-[#F4F4F5] dark:bg-[#08080A] border border-[#E4E4E7] dark:border-white/[0.12] text-[#09090B] dark:text-white placeholder:text-[#71717A] focus:outline-none focus:border-[#09090B] dark:focus:border-white/40"
               />
             </label>
 
@@ -422,7 +422,7 @@ export function SubmitPromptModal({
                   setError('');
                 }}
                 placeholder="Paste the exact prompt used to generate the project..."
-                className="w-full px-3.5 py-2.5 font-mono text-[13px] leading-relaxed rounded-xl bg-[#F4F5FA] dark:bg-[#0B0C14] border border-[#E2E5F1] dark:border-white/[0.12] text-[#0F111A] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#6842FF] dark:focus:border-[#8B6CFF] resize-none"
+                className="w-full px-3.5 py-2.5 font-mono text-[13px] leading-relaxed rounded-xl bg-[#F4F4F5] dark:bg-[#08080A] border border-[#E4E4E7] dark:border-white/[0.12] text-[#09090B] dark:text-white placeholder:text-[#71717A] focus:outline-none focus:border-[#09090B] dark:focus:border-white/40 resize-none"
               />
             </label>
 
@@ -443,7 +443,7 @@ export function SubmitPromptModal({
               <button
                 type="submit"
                 disabled={submitting || isProcessingImage}
-                className="px-6 py-2.5 text-[13.5px] font-semibold rounded-xl bg-[#6842FF] hover:bg-[#7C5CFF] disabled:opacity-60 text-white shadow-[0_8px_22px_-6px_rgba(104,66,255,0.65)] transition-all whitespace-nowrap shrink-0"
+                className="px-6 py-2.5 text-[13.5px] font-bold rounded-xl bg-[#09090B] hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:hover:bg-white disabled:opacity-60 text-white dark:text-[#09090B] transition-all whitespace-nowrap shrink-0"
               >
                 {submitting ? 'Publishing...' : 'Publish to Gallery'}
               </button>

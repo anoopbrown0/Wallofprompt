@@ -1,3 +1,6 @@
+import importedGamesRaw from './importedGames.json';
+import promptshippedGamesRaw from './promptshippedGames.json';
+
 export type ProjectCategory = 'Game' | 'App' | 'Dashboard';
 
 export type DemoKey = 'orbital' | 'tactile' | 'sound' | 'grid';
@@ -9,6 +12,10 @@ export interface ShowcaseProject {
   index: string;
   title: string;
   category: ProjectCategory;
+  genre?: string;
+  model?: string;
+  plays?: number;
+  isNew?: boolean;
   summary: string;
   description: string;
   prompt: string;
@@ -26,6 +33,37 @@ export interface ShowcaseProject {
   featured?: boolean;
   span?: 'wide' | 'normal';
   isUserSubmitted?: boolean;
+  source?: 'onepromptgame' | 'promptshipped' | 'curated';
+}
+
+interface RawImportedGame {
+  slug: string;
+  title: string;
+  author: string;
+  genre: string;
+  model: string;
+  plays: number;
+  added: string;
+  hasBadge: boolean;
+  imageUrl: string;
+  websiteUrl: string;
+  description: string;
+  prompt: string;
+}
+
+interface RawPromptShippedGame {
+  slug: string;
+  title: string;
+  author: string;
+  genre: string;
+  model: string;
+  plays: number;
+  added: string;
+  featured: boolean;
+  imageUrl: string;
+  websiteUrl: string;
+  description: string;
+  prompt: string;
 }
 
 export const HERO_FEATURE_IMAGE = {
@@ -33,132 +71,131 @@ export const HERO_FEATURE_IMAGE = {
   alt: 'Frameless smoked-glass architectural display monolith floating over a matte obsidian stone plinth showing hairline orbital geometry',
 };
 
-export const INITIAL_PROJECTS: ShowcaseProject[] = [
-  {
-    id: 'neon-velocity',
-    index: '01',
-    title: 'Neon Velocity',
-    category: 'Game',
-    summary: 'High-speed anti-gravity hover racer carved across elevated twilight skyways.',
-    description:
-      'Drift smoothly through banking neon curves, chain boost pads at apex angles, and chase faster split times above a misty coastal skyline.',
-    prompt:
-      'Build a sleek futuristic hover-racing game on an elevated neon highway above a twilight city with drifting boosts, speed trails, lap timer, and instant restart.',
-    promptWords: 27,
-    year: 2026,
-    released: 'December 2026',
-    author: 'Kenji Sato',
-    highlights: [
-      'Responsive drift steering with slip-angle boost charging',
-      'Glowing cyan and violet plasma trails along banked turns',
-      'Live split-time comparisons across three difficulty tiers',
-    ],
-    imageUrl: '/src/assets/images/game_neon_velocity_1798353077883.jpg',
-    imageAlt:
-      'Matte white and indigo futuristic hovercraft drifting around an elevated neon violet and cyan highway curve above a misty twilight skyline',
-    span: 'normal',
-  },
-  {
-    id: 'skyline-courier',
-    index: '02',
-    title: 'Skyline Courier',
-    category: 'Game',
-    summary: 'Fluid rooftop parkour runner leaping between glowing sunset skyscrapers.',
-    description:
-      'Time your jumps across jump pads, vault rooftop relays, and maintain top momentum before dusk sweeps over the glass skyline.',
-    prompt:
-      'Create a fast-paced rooftop parkour runner set at sunset with glass skyscrapers, glowing cyan jump pads, double-jump flow, combo scoring, and clean one-button controls.',
-    promptWords: 25,
-    year: 2026,
-    released: 'December 2026',
-    author: 'Lucas Meyer',
-    highlights: [
-      'Kinetic momentum curve with forgiving coyote-time jumps',
-      'Procedural skyline segments that escalate smoothly in speed',
-      'Glowing pad chains reward clean uninterrupted runs',
-    ],
-    imageUrl: '/src/assets/images/game_skyline_courier_1798353079397.jpg',
-    imageAlt:
-      'Agile runner silhouette leaping mid-air from a glowing cyan jump pad between futuristic glass skyscrapers at electric sunset',
-    span: 'normal',
-  },
-  {
-    id: 'prism-breaker',
-    index: '03',
-    title: 'Prism Breaker',
-    category: 'Game',
-    summary: 'Crystalline brick-breaker packed with ricochet physics and prism shards.',
-    description:
-      'Deflect a charged energy sphere through layered amethyst and sapphire crystal walls, triggering chain shatters and multi-ball cascades inside a dark glass arena.',
-    prompt:
-      'Design a sleek arcade brick-breaker game inside a dark glass chamber where a glowing energy ball shatters translucent purple and blue crystal blocks with crisp physics.',
-    promptWords: 27,
-    year: 2026,
-    released: 'December 2026',
-    author: 'Priya Nair',
-    highlights: [
-      'Precision paddle deflection angles for bank-shot mastery',
-      'Refractive crystal shard particles with subtle screen kick',
-      'Wave-based stage layouts with escalating armored cores',
-    ],
-    imageUrl: '/src/assets/images/game_prism_breaker_1798353079753.jpg',
-    imageAlt:
-      'Luminous cyan energy sphere shattering floating translucent amethyst and sapphire crystal blocks with rainbow refraction',
-    span: 'normal',
-  },
-  {
-    id: 'drift-canyon',
-    index: '04',
-    title: 'Drift Canyon',
-    category: 'Game',
-    summary: 'Desert off-road stunt rally built around huge twilight canyon jumps.',
-    description:
-      'Launch a nimble electric rally buggy over sculpted sandstone ramps, balance pitch mid-air, and land cleanly in a golden sunset dust plume.',
-    prompt:
-      'Make a 2D physics off-road stunt driving game set in a twilight sandstone canyon with suspension tuning, air-flip bonuses, glowing headlights, and checkpoint races.',
-    promptWords: 25,
-    year: 2026,
-    released: 'December 2026',
-    author: 'Mateo Silva',
-    highlights: [
-      'Tuned spring-damper suspension across uneven canyon ridges',
-      'Mid-air pitch rotation unlocks smooth-landing speed bursts',
-      'Dynamic sunset dust clouds trail every slide and landing',
-    ],
-    imageUrl: '/src/assets/images/game_drift_canyon_1798353079998.jpg',
-    imageAlt:
-      'Futuristic electric rally buggy launching off a sandstone canyon ramp at twilight with amber headlights and sunlit dust plumes',
-    span: 'normal',
-  },
-  {
-    id: 'signal-spire',
-    index: '05',
-    title: 'Signal Spire',
-    category: 'Game',
-    summary: 'Tactical sci-fi tower defense across illuminated volcanic basalt islands.',
-    description:
-      'Place cobalt laser spires along winding circuit lanes, balance range against fire rate, and hold back escalating drone waves before they breach the core.',
-    prompt:
-      'Build a minimalist sci-fi tower defense game on dark volcanic islands with glowing circuit lanes, upgradeable laser spires, wave previews, and fast-forward toggle.',
-    promptWords: 24,
-    year: 2026,
-    released: 'December 2026',
-    author: 'Hannah Lind',
-    highlights: [
-      'Three interlocking turret classes with crisp beam feedback',
-      'Wave preview rail helps plan optimal chokepoint upgrades',
-      'Snappy speed controls for rapid strategic iteration',
-    ],
-    imageUrl: '/src/assets/images/game_signal_spire_1798353079166.jpg',
-    imageAlt:
-      'Isometric cobalt and white laser defense spires firing violet and mint beams along a glowing circuit path on volcanic basalt islands',
-    span: 'normal',
-  },
+export function countPromptWords(text: string): number {
+  const cleaned = text.trim();
+  if (!cleaned) return 0;
+  return cleaned.split(/\s+/).length;
+}
+
+function formatAddedDate(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return 'December 2026';
+  return parsed.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+function cleanModelLabel(model: string): string | undefined {
+  const trimmed = model.trim();
+  if (!trimmed) return undefined;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'model not stated' || lower === 'not stated') return undefined;
+  return trimmed;
+}
+
+const LOW_GRAPHIC_PATTERN =
+  /\b(pixel[\s-]?art|pixelated|8[\s-]?bit|16[\s-]?bit|sixteen[\s-]?bit|1[\s-]?bit|2[\s-]?bit|4[\s-]?bit|low[\s-]?res|ascii|text[\s-]?based|text adventure|interactive fiction|batch script|batch file|\.bat\b|quickbasic|dos game|trivia|quiz|jeopardy|hangman|tic[\s-]?tac[\s-]?toe|noughts and crosses|sudoku|word search|solitaire|idle clicker|clicker game|flappy|checkers|draughts|reversi|othello|chess|wordle|crossword|minesweeper|snake game|pong clone|brick[\s-]?breaker|terminal[\s-]?style|terminal rpg|retro terminal|monochrome terminal|console[\s-]?based|nes[\s-]?style|game[\s-]?boy|atari|commodore|c64|crt terminal)\b/i;
+
+const LOW_GRAPHIC_SERIES_PATTERN = /\bcandle\s*crypt\b/i;
+
+export function isLowGraphicGame(title: string, description: string, genre = ''): boolean {
+  const haystack = `${title} ${description} ${genre}`;
+  if (LOW_GRAPHIC_SERIES_PATTERN.test(title)) return true;
+  if (/\b3d\b/i.test(haystack)) return false;
+  return LOW_GRAPHIC_PATTERN.test(haystack);
+}
+
+const IMPORTED_GAMES: ShowcaseProject[] = (importedGamesRaw as RawImportedGame[])
+  .filter((game) => !isLowGraphicGame(game.title, game.description, game.genre))
+  .map((game, idx) => {
+    const cleanModel = cleanModelLabel(game.model);
+    const yearMatch = game.added.match(/^(\d{4})/);
+    const year = yearMatch ? Number(yearMatch[1]) : 2026;
+    const summary =
+      game.description.length > 140
+        ? `${game.description.slice(0, 137).trim()}...`
+        : game.description;
+
+    return {
+      id: `opg-${game.slug}`,
+      index: String(idx + 1).padStart(2, '0'),
+      title: game.title,
+      category: 'Game',
+      genre: game.genre,
+      model: cleanModel,
+      plays: game.plays,
+      isNew: game.plays === 0,
+      summary,
+      description: game.description,
+      prompt: game.prompt,
+      promptWords: countPromptWords(game.prompt),
+      year,
+      released: formatAddedDate(game.added),
+      author: game.author,
+      highlights: [
+        `Genre: ${game.genre}`,
+        cleanModel ? `Built with ${cleanModel}` : 'Browser-playable AI-built game',
+        game.plays > 0
+          ? `${game.plays.toLocaleString()} recorded plays`
+          : 'Newly added to the showcase',
+      ],
+      websiteUrl: game.websiteUrl,
+      imageUrl: game.imageUrl,
+      imageAlt: `Screenshot of ${game.title}, a ${game.genre.toLowerCase()} game by ${game.author}`,
+      span: 'normal',
+      source: 'onepromptgame',
+    };
+  }
+);
+
+const PROMPTSHIPPED_GAMES: ShowcaseProject[] = (promptshippedGamesRaw as RawPromptShippedGame[])
+  .filter((game) => !isLowGraphicGame(game.title, game.description, game.genre))
+  .map((game, idx) => {
+    const cleanModel = cleanModelLabel(game.model);
+    const yearMatch = game.added.match(/^(\d{4})/);
+    const year = yearMatch ? Number(yearMatch[1]) : 2026;
+    const summary =
+      game.description.length > 140
+        ? `${game.description.slice(0, 137).trim()}...`
+        : game.description;
+
+    return {
+      id: `ps-${game.slug}`,
+      index: String(idx + 1).padStart(2, '0'),
+      title: game.title,
+      category: 'Game',
+      genre: game.genre,
+      model: cleanModel,
+      plays: game.plays,
+      isNew: game.plays === 0,
+      summary,
+      description: game.description,
+      prompt: game.prompt,
+      promptWords: countPromptWords(game.prompt),
+      year,
+      released: formatAddedDate(game.added),
+      author: game.author,
+      highlights: [
+        `Genre: ${game.genre}`,
+        cleanModel ? `Built with ${cleanModel}` : 'Browser-playable AI-built game',
+        'Featured in the PromptShipped directory',
+      ],
+      websiteUrl: game.websiteUrl,
+      imageUrl: game.imageUrl,
+      imageAlt: `Screenshot of ${game.title}, a ${game.genre.toLowerCase()} game by ${game.author}`,
+      featured: game.featured,
+      span: 'normal',
+      source: 'promptshipped',
+    };
+  }
+);
+
+const CURATED_EXTRAS: ShowcaseProject[] = [
   {
     id: 'orbital-drift',
-    index: '06',
+    index: '01',
     title: 'Orbital Drift',
     category: 'Game',
+    genre: 'Arcade',
+    plays: 1840,
     summary: 'Gravity-slingshot arcade game played around a single basalt core.',
     description:
       'Launch compact probes tangent to a central mass, bend trajectories across layered orbital rings, and collect calibration beacons before momentum carries you out of bounds.',
@@ -182,9 +219,11 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'tactile-grid',
-    index: '07',
+    index: '02',
     title: 'Tactile Grid',
     category: 'Game',
+    genre: 'Puzzle',
+    plays: 1290,
     summary: 'Architectural light-conduit puzzle built from rotating frosted blocks.',
     description:
       'Rotate precision geometric segments to complete an unbroken beam from emitter to receiver. Calm spatial feedback rewards economy of movement rather than twitch speed.',
@@ -206,33 +245,8 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = [
     span: 'normal',
   },
   {
-    id: 'hex-endgame',
-    index: '08',
-    title: 'Hex Endgame',
-    category: 'Game',
-    summary: 'Turn-based territory strategy played on a compact nineteen-cell board.',
-    description:
-      'Connect opposite edges across a sleek hexagonal lattice before your opponent closes the bridge. Every move shifts neighborhood control clearly with restrained visual contrast.',
-    prompt:
-      'Create a minimalist abstract strategy game on a hexagonal board where players claim adjacent tiles to link opposing sides with clean geometry and subtle move highlights.',
-    promptWords: 26,
-    year: 2026,
-    released: 'November 2026',
-    author: 'Sora Watanabe',
-    highlights: [
-      'Pure geometric hex board crisp at every display scale',
-      'Clean two-player local alternation with immediate victory trace',
-      'Minimal undo history for studying tactical forks',
-    ],
-    imageUrl: '/src/assets/images/game_hex_endgame_1798353078071.jpg',
-    imageAlt:
-      'Isometric glowing obsidian hexagonal strategy board floating in deep space with electric violet and cyan energy bridges',
-    proceduralVariant: 'vector-chess',
-    span: 'normal',
-  },
-  {
     id: 'sound-loom',
-    index: '09',
+    index: '03',
     title: 'Sound Loom',
     category: 'App',
     summary: 'Four-voice spatial step sequencer powered by the Web Audio API.',
@@ -257,7 +271,7 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'grid-balance',
-    index: '10',
+    index: '04',
     title: 'Grid Balance',
     category: 'Dashboard',
     summary: 'Interactive regional microgrid dispatch and frequency monitor.',
@@ -282,7 +296,7 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'chrono-ledger',
-    index: '11',
+    index: '05',
     title: 'Chrono Ledger',
     category: 'App',
     summary: 'Minimal deep-work cadence planner with floating focus blocks.',
@@ -306,7 +320,7 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'solstice-dial',
-    index: '12',
+    index: '06',
     title: 'Solstice Dial',
     category: 'Dashboard',
     summary: 'Clean daylight azimuth and twilight horizon tracker for photographers.',
@@ -331,7 +345,7 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'wind-corridor',
-    index: '13',
+    index: '07',
     title: 'Wind Corridor',
     category: 'Dashboard',
     summary: 'Coastal anemometer sweep dashboard for small-vessel route planning.',
@@ -353,7 +367,7 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'folio-press',
-    index: '14',
+    index: '08',
     title: 'Folio Press',
     category: 'App',
     summary: 'Distraction-free monograph composer with instant grid preview.',
@@ -375,8 +389,11 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = [
   },
 ];
 
-export function countPromptWords(text: string): number {
-  const cleaned = text.trim();
-  if (!cleaned) return 0;
-  return cleaned.split(/\s+/).length;
-}
+export const INITIAL_PROJECTS: ShowcaseProject[] = [
+  ...IMPORTED_GAMES,
+  ...CURATED_EXTRAS,
+  ...PROMPTSHIPPED_GAMES,
+].map((project, idx) => ({
+  ...project,
+  index: String(idx + 1).padStart(2, '0'),
+}));

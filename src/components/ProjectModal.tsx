@@ -123,22 +123,28 @@ export function ProjectModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-10 bg-[#05060C]/75 dark:bg-[#05060C]/85 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-10 bg-black/75 dark:bg-black/85 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-project-title"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#131521] border border-[#E2E5F1] dark:border-white/[0.12] shadow-[0_32px_90px_-24px_rgba(104,66,255,0.45)] animate-modal-enter"
+        className="relative w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111115] border border-[#E4E4E7] dark:border-white/[0.12] shadow-[0_32px_90px_-24px_rgba(0,0,0,0.88)] animate-modal-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 px-7 py-4 bg-white/95 dark:bg-[#131521]/95 backdrop-blur-sm border-b border-[#E2E5F1] dark:border-white/[0.08]">
-          <div className="flex items-center gap-3 text-[13px] text-[#64748B] dark:text-[#94A3B8] tabular-nums min-w-0">
-            <span className="text-[#6842FF] dark:text-[#A78BFA] font-semibold">{project.index}</span>
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 px-7 py-4 bg-white/95 dark:bg-[#111115]/95 backdrop-blur-sm border-b border-[#E4E4E7] dark:border-white/[0.08]">
+          <div className="flex items-center gap-2.5 text-[13px] text-[#71717A] dark:text-[#A1A1AA] tabular-nums min-w-0">
+            <span className="text-[#09090B] dark:text-[#F4F4F5] font-semibold">{project.index}</span>
             <span aria-hidden="true">·</span>
-            <span>{project.category}</span>
+            <span>{project.genre ?? project.category}</span>
+            {typeof project.plays === 'number' && project.plays > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{project.plays.toLocaleString()} plays</span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span className="truncate">{project.released}</span>
           </div>
@@ -167,8 +173,8 @@ export function ProjectModal({
               aria-pressed={isSaved}
               className={`p-2 rounded-xl transition-colors ${
                 isSaved
-                  ? 'text-white bg-[#6842FF]'
-                  : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F111A] dark:hover:text-white hover:bg-[#ECEFF8] dark:hover:bg-white/[0.08]'
+                  ? 'bg-[#09090B] dark:bg-[#F4F4F5] text-white dark:text-[#09090B]'
+                  : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-white hover:bg-[#F4F4F5] dark:hover:bg-white/[0.08]'
               }`}
             >
               <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
@@ -223,7 +229,7 @@ export function ProjectModal({
                     type="button"
                     disabled={imageBusy}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px] font-medium rounded-xl border border-[#E2E5F1] dark:border-white/[0.14] text-[#0F111A] dark:text-white hover:border-[#6842FF]/60 hover:bg-[#ECEFF8] dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px] font-medium rounded-xl border border-[#E4E4E7] dark:border-white/[0.14] text-[#09090B] dark:text-white hover:border-[#09090B]/40 dark:hover:border-white/[0.3] hover:bg-[#F4F4F5] dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
                   >
                     <ImagePlus className="w-4 h-4" />
                     {imageBusy
@@ -250,7 +256,7 @@ export function ProjectModal({
                   href={project.websiteUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-[13.5px] font-semibold rounded-xl bg-[#6842FF] hover:bg-[#7C5CFF] text-white shadow-[0_8px_22px_-6px_rgba(104,66,255,0.65)] transition-all whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-[13.5px] font-bold rounded-xl bg-[#09090B] hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:hover:bg-white text-white dark:text-[#09090B] transition-all whitespace-nowrap shrink-0"
                 >
                   Open Live Site
                   <ExternalLink className="w-4 h-4" />
@@ -258,14 +264,14 @@ export function ProjectModal({
               )}
 
               {project.demoKey && (
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-[#ECEFF8] dark:bg-[#0B0C14] border border-[#E2E5F1] dark:border-white/[0.08] shrink-0">
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F4F4F5] dark:bg-[#08080A] border border-[#E4E4E7] dark:border-white/[0.08] shrink-0">
                   <button
                     type="button"
                     onClick={() => setMode('interactive')}
                     className={`px-3.5 py-1.5 text-[13px] font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       mode === 'interactive'
-                        ? 'bg-[#6842FF] text-white'
-                        : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F111A] dark:hover:text-white'
+                        ? 'bg-[#09090B] dark:bg-[#F4F4F5] text-white dark:text-[#09090B]'
+                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-white'
                     }`}
                   >
                     Play Demo
@@ -275,8 +281,8 @@ export function ProjectModal({
                     onClick={() => setMode('preview')}
                     className={`px-3.5 py-1.5 text-[13px] font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       mode === 'preview'
-                        ? 'bg-[#6842FF] text-white'
-                        : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F111A] dark:hover:text-white'
+                        ? 'bg-[#09090B] dark:bg-[#F4F4F5] text-white dark:text-[#09090B]'
+                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-white'
                     }`}
                   >
                     Preview Art
@@ -314,10 +320,10 @@ export function ProjectModal({
                     }
                   : undefined
               }
-              className={`relative rounded-xl overflow-hidden border aspect-[16/9] bg-[#ECEFF8] dark:bg-[#0B0C14] transition-colors ${
+              className={`relative rounded-xl overflow-hidden border aspect-[16/9] bg-[#F4F4F5] dark:bg-[#08080A] transition-colors ${
                 draggingOverStage
-                  ? 'border-[#6842FF] ring-2 ring-[#6842FF]/40'
-                  : 'border-[#E2E5F1] dark:border-white/[0.09]'
+                  ? 'border-white/60 ring-2 ring-white/25'
+                  : 'border-[#E4E4E7] dark:border-white/[0.09]'
               }`}
             >
               {project.imageUrl && !imgFailed ? (
@@ -351,7 +357,7 @@ export function ProjectModal({
                 <button
                   type="button"
                   onClick={handleCopyPrompt}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium rounded-xl border border-[#E2E5F1] dark:border-white/[0.14] text-[#475569] dark:text-[#CBD5E1] hover:border-[#6842FF]/60 hover:text-[#6842FF] dark:hover:text-[#A78BFA] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium rounded-xl border border-[#E4E4E7] dark:border-white/[0.14] text-[#3F3F46] dark:text-[#D4D4D8] hover:border-[#09090B]/40 dark:hover:border-white/[0.3] hover:text-[#09090B] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
                 >
                   {copied ? (
                     <>
@@ -366,7 +372,7 @@ export function ProjectModal({
                   )}
                 </button>
               </div>
-              <p className="font-mono text-[13.5px] leading-relaxed text-[#0F172A] dark:text-[#E2E8F0] bg-[#F4F5FA] dark:bg-[#0B0C14] border border-[#E2E5F1] dark:border-white/[0.08] rounded-xl p-5">
+              <p className="font-mono text-[13.5px] leading-relaxed text-[#09090B] dark:text-[#E4E4E7] bg-[#F4F4F5] dark:bg-[#08080A] border border-[#E4E4E7] dark:border-white/[0.08] rounded-xl p-5">
                 {project.prompt}
               </p>
               <div className="flex items-center gap-2 text-[13px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">

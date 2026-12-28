@@ -363,11 +363,11 @@ function SoundLoomDemo() {
                     aria-label={`Toggle note ${NOTE_ROWS[rIdx].label} step ${cIdx + 1}`}
                     aria-pressed={active}
                     onClick={() => toggleCell(rIdx, cIdx)}
-                    className={`h-12 rounded-lg border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6842FF] dark:focus-visible:ring-[#A78BFA] ${
+                    className={`h-12 rounded-lg border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] dark:focus-visible:ring-[#E5C168] ${
                       active
-                        ? 'bg-[#6842FF] dark:bg-[#7C5CFF] border-[#5230E0] dark:border-[#A78BFA] shadow-[0_0_16px_-4px_rgba(104,66,255,0.65)]'
-                        : 'bg-white dark:bg-white/[0.04] border-[#E2E5F1] dark:border-white/[0.09] hover:border-[#6842FF]/50 dark:hover:border-white/[0.24]'
-                    } ${isCurrent ? 'ring-2 ring-[#0F111A]/75 dark:ring-[#38BDF8]' : ''}`}
+                        ? 'bg-[#D4AF37] dark:bg-[#E5C168] border-[#B88924] dark:border-[#FDE68A] shadow-[0_0_16px_-4px_rgba(212,175,55,0.6)]'
+                        : 'bg-white dark:bg-white/[0.04] border-[#E4E4E7] dark:border-white/[0.09] hover:border-[#D4AF37]/50 dark:hover:border-white/[0.24]'
+                    } ${isCurrent ? 'ring-2 ring-[#0A0A0D]/75 dark:ring-[#FDE68A]' : ''}`}
                   />
                 );
               })}
@@ -494,7 +494,7 @@ function GridBalanceDemo() {
           points={points.supplyLine}
           fill="none"
           stroke="currentColor"
-          className="text-[#6842FF] dark:text-[#38BDF8]"
+          className="text-[#B88924] dark:text-[#E5C168]"
           strokeWidth="2.6"
           strokeLinejoin="round"
         />
@@ -623,10 +623,10 @@ function TactileGridDemo() {
               type="button"
               onClick={() => rotateTile(idx)}
               aria-label={`Rotate conduit block ${idx + 1}`}
-              className={`aspect-square rounded-xl border transition-colors duration-150 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6842FF] dark:focus-visible:ring-[#A78BFA] ${
+              className={`aspect-square rounded-xl border transition-colors duration-150 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] dark:focus-visible:ring-[#E5C168] ${
                 isLit
-                  ? 'bg-[#6842FF]/15 dark:bg-[#6842FF]/20 border-[#6842FF]/60 dark:border-[#A78BFA]/70 shadow-[0_0_20px_-8px_rgba(104,66,255,0.75)]'
-                  : 'bg-white dark:bg-white/[0.03] border-[#E2E5F1] dark:border-white/[0.09] hover:border-[#6842FF]/45 dark:hover:border-white/[0.24]'
+                  ? 'bg-[#D4AF37]/15 dark:bg-[#D4AF37]/20 border-[#B88924]/60 dark:border-[#E5C168]/70 shadow-[0_0_20px_-8px_rgba(212,175,55,0.65)]'
+                  : 'bg-white dark:bg-white/[0.03] border-[#E4E4E7] dark:border-white/[0.09] hover:border-[#D4AF37]/45 dark:hover:border-white/[0.24]'
               }`}
             >
               <svg
@@ -635,16 +635,16 @@ function TactileGridDemo() {
                 style={{ transform: `rotate(${tile.rot * 90}deg)` }}
               >
                 {tile.baseDirs.includes(0) && (
-                  <line x1="32" y1="32" x2="32" y2="4" stroke="currentColor" className={isLit ? 'text-[#6842FF] dark:text-[#A78BFA]' : 'text-slate-400 dark:text-slate-500'} strokeWidth="5" strokeLinecap="round" />
+                  <line x1="32" y1="32" x2="32" y2="4" stroke="currentColor" className={isLit ? 'text-[#B88924] dark:text-[#E5C168]' : 'text-slate-400 dark:text-slate-500'} strokeWidth="5" strokeLinecap="round" />
                 )}
                 {tile.baseDirs.includes(1) && (
-                  <line x1="32" y1="32" x2="60" y2="32" stroke="currentColor" className={isLit ? 'text-[#6842FF] dark:text-[#A78BFA]' : 'text-slate-400 dark:text-slate-500'} strokeWidth="5" strokeLinecap="round" />
+                  <line x1="32" y1="32" x2="60" y2="32" stroke="currentColor" className={isLit ? 'text-[#B88924] dark:text-[#E5C168]' : 'text-slate-400 dark:text-slate-500'} strokeWidth="5" strokeLinecap="round" />
                 )}
                 {tile.baseDirs.includes(2) && (
-                  <line x1="32" y1="32" x2="32" y2="60" stroke="currentColor" className={isLit ? 'text-[#6842FF] dark:text-[#A78BFA]' : 'text-slate-400 dark:text-slate-500'} strokeWidth="5" strokeLinecap="round" />
+                  <line x1="32" y1="32" x2="32" y2="60" stroke="currentColor" className={isLit ? 'text-[#B88924] dark:text-[#E5C168]' : 'text-slate-400 dark:text-slate-500'} strokeWidth="5" strokeLinecap="round" />
                 )}
                 {tile.baseDirs.includes(3) && (
-                  <line x1="32" y1="32" x2="4" y2="32" stroke="currentColor" className={isLit ? 'text-[#6842FF] dark:text-[#A78BFA]' : 'text-slate-400 dark:text-slate-500'} strokeWidth="5" strokeLinecap="round" />
+                  <line x1="32" y1="32" x2="4" y2="32" stroke="currentColor" className={isLit ? 'text-[#B88924] dark:text-[#E5C168]' : 'text-slate-400 dark:text-slate-500'} strokeWidth="5" strokeLinecap="round" />
                 )}
                 <circle
                   cx="32"
