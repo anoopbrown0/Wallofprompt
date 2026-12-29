@@ -28,10 +28,21 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isOwner() {
+      return isVerified() && request.auth.token.email == 'anoopbrown0@gmail.com';
+    }
+
     function isValidUrl(url) {
       return url is string
         && url.size() >= 8
         && url.size() <= 300
+        && url.matches('^https?://[a-zA-Z0-9.-]+(:[0-9]+)?(/.*)?$');
+    }
+
+    function isValidBannerUrl(url) {
+      return url is string
+        && url.size() >= 8
+        && url.size() <= 500
         && url.matches('^https?://[a-zA-Z0-9.-]+(:[0-9]+)?(/.*)?$');
     }
 
@@ -41,6 +52,44 @@ service cloud.firestore {
           && data.coverImageData.size() >= 30
           && data.coverImageData.size() <= 200000
           && data.coverImageData.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isValidMediaUrl(url) {
+      return url is string
+        && url.size() >= 8
+        && (
+          (url.size() <= 500 && url.matches('^https?://[a-zA-Z0-9.-]+(:[0-9]+)?(/.*)?$'))
+          || (url.size() <= 140000 && url.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$'))
+        );
+    }
+
+    function isValidMediaItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'type', 'url'])
+        && item.keys().hasOnly(['id', 'type', 'url', 'thumbnailUrl', 'alt', 'isCover'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 64
+        && item.type is string && (item.type in ['image', 'video'])
+        && isValidMediaUrl(item.url)
+        && (!('thumbnailUrl' in item) || (item.thumbnailUrl is string && item.thumbnailUrl.size() <= 500))
+        && (!('alt' in item) || (item.alt is string && item.alt.size() <= 140))
+        && (!('isCover' in item) || item.isCover is bool);
+    }
+
+    function isValidMediaList(data) {
+      return !('media' in data)
+        || (data.media is list
+          && data.media.size() <= 8
+          && (data.media.size() == 0 || isValidMediaItem(data.media[0])));
+    }
+
+    function isValidSlotId(data, key) {
+      return !(key in data)
+        || (data[key] is string && data[key].size() <= 128 && (data[key].size() == 0 || isValidId(data[key])));
+    }
+
+    function isValidPromptMeta(data) {
+      return (!('aiPrompt' in data) || (data.aiPrompt is string && data.aiPrompt.size() <= 3000))
+        && (!('promptSource' in data) || (data.promptSource is string && (data.promptSource in ['creator', 'ai-enhanced', 'ai-generated'])));
     }
 
     function isValidSubmission(data) {
@@ -64,10 +113,13 @@ service cloud.firestore {
           'summary',
           'prompt',
           'promptWords',
+          'aiPrompt',
+          'promptSource',
           'websiteUrl',
           'authorName',
           'isPublic',
           'coverImageData',
+          'media',
           'createdAt',
           'updatedAt'
         ])
@@ -75,12 +127,14 @@ service cloud.firestore {
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
         && data.category is string && (data.category in ['Game', 'App', 'Dashboard'])
         && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 240
-        && data.prompt is string && data.prompt.size() >= 10 && data.prompt.size() <= 1200
-        && data.promptWords is int && data.promptWords >= 1 && data.promptWords <= 300
+        && data.prompt is string && data.prompt.size() >= 10 && data.prompt.size() <= 3000
+        && data.promptWords is int && data.promptWords >= 1 && data.promptWords <= 600
+        && isValidPromptMeta(data)
         && isValidUrl(data.websiteUrl)
         && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
         && data.isPublic is bool
         && isValidCoverImage(data)
+        && isValidMediaList(data)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -93,17 +147,78 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidFeaturedConfig(data) {
+      return data.keys().hasAll(['updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['slot1Id', 'slot2Id', 'slot3Id', 'updatedAt', 'updatedBy'])
+        && isValidSlotId(data, 'slot1Id')
+        && isValidSlotId(data, 'slot2Id')
+        && isValidSlotId(data, 'slot3Id')
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDesignConfig(data) {
+      return data.keys().hasAll(['version', 'configJson', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['version', 'configJson', 'updatedAt', 'updatedBy'])
+        && data.version is int && data.version >= 1 && data.version <= 100
+        && data.configJson is string && data.configJson.size() >= 2 && data.configJson.size() <= 25000
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogOverride(data) {
+      return data.keys().hasAll(['updatedAt', 'updatedBy'])
+        && data.keys().hasOnly([
+          'title',
+          'category',
+          'genre',
+          'summary',
+          'prompt',
+          'promptWords',
+          'aiPrompt',
+          'promptSource',
+          'websiteUrl',
+          'authorName',
+          'imageUrl',
+          'coverImageData',
+          'media',
+          'hidden',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && (!('title' in data) || (data.title is string && data.title.size() >= 2 && data.title.size() <= 80))
+        && (!('category' in data) || (data.category is string && (data.category in ['Game', 'App', 'Dashboard'])))
+        && (!('genre' in data) || (data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40))
+        && (!('summary' in data) || (data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 240))
+        && (!('prompt' in data) || (data.prompt is string && data.prompt.size() >= 10 && data.prompt.size() <= 3000))
+        && (!('promptWords' in data) || (data.promptWords is int && data.promptWords >= 1 && data.promptWords <= 600))
+        && isValidPromptMeta(data)
+        && (!('websiteUrl' in data) || isValidUrl(data.websiteUrl))
+        && (!('authorName' in data) || (data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60))
+        && (!('imageUrl' in data) || isValidBannerUrl(data.imageUrl))
+        && isValidCoverImage(data)
+        && isValidMediaList(data)
+        && (!('hidden' in data) || data.hidden is bool)
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
     // Public single-prompt submissions (strictly no PII stored)
     match /submissions/{submissionId} {
       allow get: if isValidId(submissionId)
-        && (existing().isPublic == true || (isSignedIn() && existing().ownerId == request.auth.uid));
+        && (existing().isPublic == true || isOwner() || (isSignedIn() && existing().ownerId == request.auth.uid));
 
       allow list: if resource.data.isPublic == true
+        || isOwner()
         || (isSignedIn() && resource.data.ownerId == request.auth.uid);
 
       allow create: if isVerified()
         && isValidId(submissionId)
         && isValidSubmission(incoming())
+        && incoming().promptWords >= 50
         && incoming().ownerId == request.auth.uid
         && incoming().isPublic == true
         && incoming().createdAt == request.time
@@ -112,7 +227,7 @@ service cloud.firestore {
       allow update: if isVerified()
         && isValidId(submissionId)
         && isValidSubmission(incoming())
-        && existing().ownerId == request.auth.uid
+        && (existing().ownerId == request.auth.uid || isOwner())
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
@@ -122,15 +237,18 @@ service cloud.firestore {
           'summary',
           'prompt',
           'promptWords',
+          'aiPrompt',
+          'promptSource',
           'websiteUrl',
           'authorName',
           'coverImageData',
+          'media',
           'updatedAt'
         ]);
 
       allow delete: if isVerified()
         && isValidId(submissionId)
-        && existing().ownerId == request.auth.uid;
+        && (existing().ownerId == request.auth.uid || isOwner());
     }
 
     // User-scoped private bookmarks
@@ -160,6 +278,40 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidId(bookmarkId)
         && request.auth.uid == userId;
+    }
+
+    // Site configuration:
+    // - 'featured': public read, owner write (separate from real play/like counts)
+    // - 'designPublished': public read, owner write (live website editor theme/layout)
+    // - 'designDraft': STRICTLY owner-only read & write (never visible to regular users)
+    match /siteConfig/{configId} {
+      allow get: if configId == 'featured'
+        || configId == 'designPublished'
+        || (configId == 'designDraft' && isOwner());
+
+      allow list: if false;
+
+      allow create, update: if isOwner()
+        && incoming().updatedAt == request.time
+        && (
+          (configId == 'featured' && isValidFeaturedConfig(incoming()))
+          || ((configId == 'designPublished' || configId == 'designDraft') && isValidDesignConfig(incoming()))
+        );
+
+      allow delete: if isOwner() && (configId in ['featured', 'designPublished', 'designDraft']);
+    }
+
+    // Owner-managed catalog overrides (banners, galleries, metadata, visibility)
+    match /catalogOverrides/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+
+      allow create, update: if isOwner()
+        && isValidId(projectId)
+        && isValidCatalogOverride(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isOwner() && isValidId(projectId);
     }
   }
 }

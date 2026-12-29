@@ -8,57 +8,59 @@ import {
   ExternalLink,
   Heart,
   ImagePlus,
+  Pencil,
   Play,
   Trash2,
   X,
 } from 'lucide-react';
 import type { ShowcaseProject } from '../data/projects';
 import { processCoverImageFile } from '../lib/imageUpload';
-import { ProceduralVisual } from './ProceduralVisual';
+import type { ProjectMediaItem } from '../lib/media';
+import { MediaGallery } from './MediaGallery';
 import { InteractiveDemo } from './demos/InteractiveDemos';
 
 interface ProjectModalProps {
   project: ShowcaseProject | null;
   isSaved: boolean;
   canDelete?: boolean;
+  isOwner?: boolean;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
   onToggleSave: (id: string) => void;
   onDelete?: (id: string) => void;
   onUpdateImage?: (id: string, dataUrl: string | null) => Promise<void>;
+  onOwnerEdit?: (id: string) => void;
+  onOwnerDelete?: (project: ShowcaseProject) => void;
 }
 
 export function ProjectModal({
   project,
   isSaved,
   canDelete = false,
+  isOwner = false,
   onClose,
   onPrev,
   onNext,
   onToggleSave,
   onDelete,
   onUpdateImage,
+  onOwnerEdit,
+  onOwnerDelete,
 }: ProjectModalProps) {
   const [mode, setMode] = useState<'preview' | 'interactive'>('preview');
+  const [promptTab, setPromptTab] = useState<'enhanced' | 'original'>('enhanced');
   const [copied, setCopied] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState('');
-  const [draggingOverStage, setDraggingOverStage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setMode(project?.demoKey ? 'interactive' : 'preview');
+    setPromptTab('enhanced');
     setCopied(false);
-    setImgFailed(false);
     setImageError('');
-    setDraggingOverStage(false);
   }, [project?.id, project?.demoKey]);
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [project?.imageUrl]);
 
   useEffect(() => {
     if (!project) return;
@@ -79,10 +81,32 @@ export function ProjectModal({
 
   const isGame = project.category === 'Game';
   const canEditImage = Boolean(canDelete && onUpdateImage);
+  const hasOriginalShortPrompt = Boolean(
+    project.originalPrompt && project.originalPrompt !== project.prompt
+  );
+  const activePromptText =
+    hasOriginalShortPrompt && promptTab === 'original'
+      ? project.originalPrompt!
+      : project.prompt;
+  const activePromptWordCount = activePromptText.trim().split(/\s+/).filter(Boolean).length;
+  const galleryItems: ProjectMediaItem[] =
+    project.media && project.media.length > 0
+      ? project.media
+      : project.imageUrl
+        ? [
+            {
+              id: `cover-${project.id}`,
+              type: 'image',
+              url: project.imageUrl,
+              alt: project.imageAlt ?? project.title,
+              isCover: true,
+            },
+          ]
+        : [];
 
   const handleCopyPrompt = async () => {
     try {
-      await navigator.clipboard.writeText(project.prompt);
+      await navigator.clipboard.writeText(activePromptText);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -97,7 +121,6 @@ export function ProjectModal({
     try {
       const dataUrl = await processCoverImageFile(file);
       await onUpdateImage(project.id, dataUrl);
-      setImgFailed(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       setImageError(
@@ -307,6 +330,32 @@ export function ProjectModal({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {isOwner && onOwnerEdit && (
+                <button
+                  type="button"
+                  onClick={() => onOwnerEdit(project.id)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 ${
+                    isGame
+                      ? 'border-[#38BDF8]/45 bg-[#1D6BFF]/20 text-[#BAE6FD] hover:bg-[#1D6BFF]/35 hover:text-white'
+                      : 'border-[#0284C7]/40 bg-[#EFF6FF] dark:bg-[#1D6BFF]/20 text-[#0284C7] dark:text-[#BAE6FD] hover:bg-[#DBEAFE] dark:hover:bg-[#1D6BFF]/35'
+                  }`}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit / Banner</span>
+                </button>
+              )}
+
+              {isOwner && onOwnerDelete && (
+                <button
+                  type="button"
+                  onClick={() => onOwnerDelete(project)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-semibold rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-200 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              )}
+
               {canEditImage && (
                 <>
                   <input
@@ -418,99 +467,16 @@ export function ProjectModal({
           {project.demoKey && mode === 'interactive' ? (
             <InteractiveDemo demoKey={project.demoKey} />
           ) : (
-            <div
-              onDragOver={
-                canEditImage
-                  ? (e) => {
-                      e.preventDefault();
-                      setDraggingOverStage(true);
-                    }
-                  : undefined
-              }
-              onDragLeave={canEditImage ? () => setDraggingOverStage(false) : undefined}
-              onDrop={
-                canEditImage
-                  ? (e) => {
-                      e.preventDefault();
-                      setDraggingOverStage(false);
-                      void handleReplaceImageFile(e.dataTransfer.files?.[0]);
-                    }
-                  : undefined
-              }
-              className={`relative rounded-xl overflow-hidden border aspect-[16/9] transition-colors ${
-                isGame ? 'bg-[#040814]' : 'bg-[#F4F4F5] dark:bg-[#08080A]'
-              } ${
-                draggingOverStage
-                  ? 'border-white/60 ring-2 ring-white/25'
-                  : isGame
-                    ? 'border-white/[0.12] shadow-[0_22px_54px_-18px_rgba(0,0,0,0.8)]'
-                    : 'border-[#E4E4E7] dark:border-white/[0.09]'
-              }`}
-            >
-              {project.imageUrl && !imgFailed ? (
-                <img
-                  src={project.imageUrl}
-                  alt={project.imageAlt ?? project.title}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgFailed(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <ProceduralVisual variant={project.proceduralVariant ?? 'monolith-grid'} />
-              )}
-
-              {/* Subtle scrim + large central Play Game / Open App CTA over preview */}
-              {(project.websiteUrl || project.demoKey) && !draggingOverStage && (
-                <>
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/22 to-black/15"
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center p-4">
-                    {project.websiteUrl ? (
-                      <a
-                        href={project.websiteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`inline-flex items-center gap-2.5 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full text-[14.5px] sm:text-[16px] font-extrabold tracking-[-0.01em] shadow-[0_18px_44px_-10px_rgba(0,0,0,0.85)] backdrop-blur-md transition-all hover:scale-105 active:scale-95 ${
-                          isGame
-                            ? 'bg-gradient-to-r from-[#FDE68A] via-[#FBBF24] to-[#F59E0B] text-[#110C02]'
-                            : 'bg-white text-[#090D16] hover:bg-[#E0F2FE]'
-                        }`}
-                      >
-                        {isGame ? (
-                          <Play className="w-4.5 h-4.5 sm:w-5 sm:h-5 fill-current shrink-0" />
-                        ) : (
-                          <ExternalLink className="w-4.5 h-4.5 sm:w-5 sm:h-5 shrink-0" />
-                        )}
-                        <span>{isGame ? 'Play Game' : 'Open App'}</span>
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setMode('interactive')}
-                        className={`inline-flex items-center gap-2.5 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full text-[14.5px] sm:text-[16px] font-extrabold tracking-[-0.01em] shadow-[0_18px_44px_-10px_rgba(0,0,0,0.85)] backdrop-blur-md transition-all hover:scale-105 active:scale-95 ${
-                          isGame
-                            ? 'bg-gradient-to-r from-[#FDE68A] via-[#FBBF24] to-[#F59E0B] text-[#110C02]'
-                            : 'bg-white text-[#090D16] hover:bg-[#E0F2FE]'
-                        }`}
-                      >
-                        <Play className="w-4.5 h-4.5 sm:w-5 sm:h-5 fill-current shrink-0" />
-                        <span>{isGame ? 'Play Game' : 'Open App'}</span>
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
-
-              {draggingOverStage && (
-                <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                  <p className="text-base font-medium text-white">
-                    Drop image to update cover
-                  </p>
-                </div>
-              )}
-            </div>
+            <MediaGallery
+              items={galleryItems}
+              title={project.title}
+              isGame={isGame}
+              websiteUrl={project.websiteUrl}
+              proceduralVariant={project.proceduralVariant}
+              hasDemo={Boolean(project.demoKey)}
+              onPlayDemo={() => setMode('interactive')}
+              onDropFile={canEditImage ? (file) => void handleReplaceImageFile(file) : undefined}
+            />
           )}
 
           {/* Full description positioned cleanly below the preview image */}
@@ -528,14 +494,35 @@ export function ProjectModal({
             }`}
           >
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-4">
-                <h3
-                  className={`font-display text-[16px] font-bold ${
-                    isGame ? 'text-white' : 'text-[#0F111A] dark:text-white'
-                  }`}
-                >
-                  Original single prompt
-                </h3>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3
+                    className={`font-display text-[16px] font-bold ${
+                      isGame ? 'text-white' : 'text-[#0F111A] dark:text-white'
+                    }`}
+                  >
+                    {project.promptSource === 'creator'
+                      ? 'Original creator prompt'
+                      : promptTab === 'original'
+                        ? 'Original creator prompt'
+                        : 'AI-enhanced prompt'}
+                  </h3>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${
+                      project.promptSource === 'creator' || promptTab === 'original'
+                        ? isGame
+                          ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                          : 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-300'
+                        : isGame
+                          ? 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#BAE6FD]'
+                          : 'bg-sky-50 dark:bg-sky-500/15 border-sky-200 dark:border-sky-400/30 text-sky-700 dark:text-sky-300'
+                    }`}
+                  >
+                    {project.promptSource === 'creator' || promptTab === 'original'
+                      ? 'Creator submitted'
+                      : 'AI-enhanced · 50+ words'}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={handleCopyPrompt}
@@ -558,21 +545,53 @@ export function ProjectModal({
                   )}
                 </button>
               </div>
+
+              {hasOriginalShortPrompt && (
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/10 dark:bg-white/[0.06] border border-black/10 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPromptTab('enhanced')}
+                    className={`px-3 py-1 rounded-lg text-[12px] font-semibold transition-colors ${
+                      promptTab === 'enhanced'
+                        ? 'bg-white text-[#090D16] shadow-sm'
+                        : isGame
+                          ? 'text-[#CBD5E1] hover:text-white'
+                          : 'text-[#475569] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    Detailed (50+ words)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPromptTab('original')}
+                    className={`px-3 py-1 rounded-lg text-[12px] font-semibold transition-colors ${
+                      promptTab === 'original'
+                        ? 'bg-white text-[#090D16] shadow-sm'
+                        : isGame
+                          ? 'text-[#CBD5E1] hover:text-white'
+                          : 'text-[#475569] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    Original short prompt
+                  </button>
+                </div>
+              )}
+
               <p
                 className={`font-mono text-[13.5px] leading-relaxed border rounded-xl p-5 ${
                   isGame
                     ? 'text-[#E2E8F0] bg-[#040918]/75 border-white/[0.12]'
-                    : 'text-[#09090B] dark:text-[#E4E4E7] bg-[#F4F4F5] dark:bg-[#08080A] border-[#E4E4E7] dark:border-white/[0.08]'
+                    : 'text-[#09090B] dark:text-[#E2E4E7] bg-[#F4F4F5] dark:bg-[#08080A] border-[#E4E4E7] dark:border-white/[0.08]'
                 }`}
               >
-                {project.prompt}
+                {activePromptText}
               </p>
               <div
                 className={`flex items-center gap-2 text-[13px] tabular-nums ${
                   isGame ? 'text-[#94A3B8]' : 'text-[#64748B] dark:text-[#94A3B8]'
                 }`}
               >
-                <span>{project.promptWords} words</span>
+                <span>{activePromptWordCount} words</span>
                 <span aria-hidden="true">·</span>
                 <span>Prompted by {project.author}</span>
               </div>

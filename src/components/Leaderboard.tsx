@@ -1,22 +1,20 @@
 import { useMemo, useState } from 'react';
 import {
+  BarChart3,
   Check,
   ChevronDown,
   ChevronUp,
   Copy,
   Crown,
   ExternalLink,
-  Flame,
   Gamepad2,
   Play,
   Search,
   Sparkles,
-  Trophy,
   X,
 } from 'lucide-react';
 import type { ShowcaseProject } from '../data/projects';
-import { NightMountainBackdrop } from './NightMountainBackdrop';
-import { getRankMeta, RankMedalBadge } from './RankMedal';
+import { formatCompactCount } from './ProjectCard';
 
 interface LeaderboardProps {
   projects: ShowcaseProject[];
@@ -31,7 +29,6 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(INITIAL_COUNT);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [heroShift, setHeroShift] = useState({ x: 0, y: 0 });
 
   const allGames = useMemo(() => {
     return projects
@@ -139,43 +136,29 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
   return (
     <section
       id="leaderboard"
-      className="relative w-full scroll-mt-16 pb-16 sm:pb-20 bg-gradient-to-b from-white via-[#F4F8FF]/70 to-white dark:from-[#060913] dark:via-[#071126] dark:to-[#060913]"
+      className="relative w-full scroll-mt-16 pb-16 sm:pb-20 bg-white dark:bg-[#060913]"
     >
-      {/* Full-bleed hero banner matching the main home screen with rolling wave binary 0/1 fade into light/dark theme */}
-      <div
-        onMouseMove={(e) => {
-          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-          const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-          setHeroShift({ x: nx, y: ny });
-        }}
-        onMouseLeave={() => setHeroShift({ x: 0, y: 0 })}
-        className="relative w-full overflow-x-clip"
-      >
-        <div className="pointer-events-none absolute inset-0 overflow-visible">
-          <NightMountainBackdrop />
-        </div>
-
-        <div className="relative z-10 w-full max-w-[1360px] mx-auto px-4 sm:px-5 md:px-8 lg:px-12 pt-7 sm:pt-9 pb-14 sm:pb-16">
+      {/* Hero banner matching site navy palette */}
+      <div className="relative w-full overflow-x-clip bg-gradient-to-b from-[#040D21] via-[#06183D] to-[#081F50] border-b border-white/[0.1] text-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_70%_at_78%_15%,rgba(56,189,248,0.16),transparent_65%)]"
+        />
+        <div className="relative z-10 w-full max-w-[1920px] mx-auto px-3 sm:px-4 md:px-5 lg:px-6 py-5 md:py-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             {/* Left: Heading + Search Bar */}
             <div className="max-w-[540px] w-full">
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.14em] text-[#FBBF24] mb-2">
-                <Flame className="w-3.5 h-3.5" />
-                <span>Live rankings</span>
-              </span>
               <h1 className="flex items-center gap-3 font-display text-[2rem] sm:text-[2.65rem] font-extrabold tracking-[-0.035em] text-white leading-[1.08]">
-                <span className="inline-flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-[#FDE68A] via-[#F59E0B] to-[#B45309] shadow-[0_8px_24px_-6px_rgba(245,158,11,0.65)] shrink-0">
-                  <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-[#1A1202]" />
+                <span className="inline-flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/[0.08] border border-white/[0.16] shrink-0">
+                  <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 text-[#7DD3FC]" />
                 </span>
                 <span>Leaderboard</span>
               </h1>
-              <p className="text-[14.5px] sm:text-[15.5px] text-white/85 font-medium mt-2.5">
+              <p className="text-[14.5px] sm:text-[15.5px] text-[#CBD5E1] font-medium mt-2.5">
                 Top community-built games ranked by total plays.
               </p>
 
-              {/* Pill search bar matching main hero */}
+              {/* Pill search bar */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -183,7 +166,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                     .getElementById('leaderboard-results')
                     ?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="mt-5 relative flex items-center w-full max-w-[510px] h-[50px] sm:h-[52px] rounded-full bg-white shadow-[0_12px_34px_-10px_rgba(2,11,36,0.6)] pl-4.5 pr-1.5"
+                className="mt-5 relative flex items-center w-full max-w-[510px] h-[50px] sm:h-[52px] rounded-full bg-white shadow-[0_12px_30px_-14px_rgba(0,0,0,0.55)] pl-4.5 pr-1.5"
               >
                 <Search className="w-4.5 h-4.5 text-[#334155] shrink-0" aria-hidden="true" />
                 <input
@@ -213,68 +196,41 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                 <button
                   type="submit"
                   aria-label="Search games"
-                  className="w-10 h-10 rounded-full bg-[#0A1020] hover:bg-[#17233D] text-white flex items-center justify-center shrink-0 transition-colors"
+                  className="w-10 h-10 rounded-full bg-[#090D16] hover:bg-[#1E293B] text-white flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Search className="w-4 h-4" />
                 </button>
               </form>
             </div>
 
-            {/* Right: Enlarged floating parallax live stats cards */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-4 lg:min-w-[490px]">
+            {/* Right: Clean large neutral/sky stat tiles (no sparks, no gold) */}
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 lg:min-w-[490px]">
               <div
-                style={{
-                  transform: `translate3d(${heroShift.x * 7}px, ${heroShift.y * 5}px, 0)`,
-                  transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
+                title={totalPlays.toLocaleString()}
+                className="rounded-2xl bg-white/[0.07] border border-white/[0.14] px-3.5 sm:px-4 py-3 sm:py-3.5 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5"
               >
-                <div className="animate-stat-float h-full rounded-2xl bg-gradient-to-br from-[#141926]/90 to-[#090D18]/90 border border-[#D4AF37]/35 px-3 sm:px-5 py-3.5 sm:py-5 backdrop-blur-md shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85),0_0_24px_-12px_rgba(245,197,66,0.28)]">
-                  <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.11em] text-[#FDE68A]/85 truncate">
-                    Total Plays
-                  </p>
-                  <p
-                    title={totalPlays.toLocaleString()}
-                    className="font-display text-[1.5rem] sm:text-[2.3rem] lg:text-[2.7rem] font-black leading-none tracking-[-0.035em] bg-gradient-to-b from-[#FFFBEB] via-[#FDE68A] to-[#F59E0B] bg-clip-text text-transparent tabular-nums whitespace-nowrap mt-1.5"
-                  >
-                    {totalPlays >= 1_000_000
-                      ? `${(totalPlays / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
-                      : totalPlays >= 100_000
-                        ? `${(totalPlays / 1_000).toFixed(1).replace(/\.0$/, '')}K`
-                        : totalPlays.toLocaleString()}
-                  </p>
-                </div>
+                <span className="block font-mono text-[10px] sm:text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#BAE6FD]">
+                  Total Plays
+                </span>
+                <span className="block font-display text-[1.45rem] sm:text-[1.95rem] font-extrabold tracking-[-0.03em] text-white tabular-nums leading-tight mt-1">
+                  {formatCompactCount(totalPlays)}
+                </span>
               </div>
-
-              <div
-                style={{
-                  transform: `translate3d(${heroShift.x * -5}px, ${heroShift.y * 7}px, 0)`,
-                  transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              >
-                <div className="animate-stat-float-delayed h-full rounded-2xl bg-gradient-to-br from-[#141926]/90 to-[#090D18]/90 border border-white/[0.18] px-3 sm:px-5 py-3.5 sm:py-5 backdrop-blur-md shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)]">
-                  <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.11em] text-[#CBD5E1] truncate">
-                    Total Games
-                  </p>
-                  <p className="font-display text-[1.6rem] sm:text-[2.45rem] lg:text-[2.85rem] font-black leading-none tracking-[-0.035em] text-white tabular-nums mt-1.5">
-                    {rankedGames.length.toLocaleString()}
-                  </p>
-                </div>
+              <div className="rounded-2xl bg-white/[0.06] border border-white/[0.12] px-3.5 sm:px-4 py-3 sm:py-3.5 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5">
+                <span className="block font-mono text-[10px] sm:text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#CBD5E1]">
+                  Total Games
+                </span>
+                <span className="block font-display text-[1.45rem] sm:text-[1.95rem] font-extrabold tracking-[-0.03em] text-white tabular-nums leading-tight mt-1">
+                  {rankedGames.length.toLocaleString()}
+                </span>
               </div>
-
-              <div
-                style={{
-                  transform: `translate3d(${heroShift.x * 6}px, ${heroShift.y * -6}px, 0)`,
-                  transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              >
-                <div className="animate-stat-float-slow h-full rounded-2xl bg-gradient-to-br from-[#2B2007]/85 to-[#090D18]/92 border border-[#F59E0B]/45 px-3 sm:px-5 py-3.5 sm:py-5 backdrop-blur-md shadow-[0_18px_40px_-18px_rgba(245,158,11,0.35)]">
-                  <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.11em] text-[#FCD34D] truncate">
-                    Rank Pool
-                  </p>
-                  <p className="font-display text-[1.6rem] sm:text-[2.45rem] lg:text-[2.85rem] font-black leading-none tracking-[-0.035em] text-[#FBBF24] tabular-nums mt-1.5">
-                    {totalWithPlays.toLocaleString()}
-                  </p>
-                </div>
+              <div className="rounded-2xl bg-white/[0.06] border border-white/[0.12] px-3.5 sm:px-4 py-3 sm:py-3.5 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5">
+                <span className="block font-mono text-[10px] sm:text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#CBD5E1]">
+                  Rank Pool
+                </span>
+                <span className="block font-display text-[1.45rem] sm:text-[1.95rem] font-extrabold tracking-[-0.03em] text-white tabular-nums leading-tight mt-1">
+                  {totalWithPlays.toLocaleString()}
+                </span>
               </div>
             </div>
           </div>
@@ -300,7 +256,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                     }}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold transition-all whitespace-nowrap shrink-0 border ${
                       active
-                        ? 'bg-gradient-to-r from-[#FDE68A] via-[#F59E0B] to-[#D97706] text-[#110C02] border-transparent shadow-[0_6px_18px_-6px_rgba(245,158,11,0.65)]'
+                        ? 'bg-white text-[#060913] border-transparent shadow-[0_6px_18px_-6px_rgba(255,255,255,0.35)]'
                         : 'bg-white/[0.08] hover:bg-white/[0.15] text-white/85 hover:text-white border-white/[0.16]'
                     }`}
                   >
@@ -316,34 +272,9 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
 
       {/* Clean subtle atmospheric background layer (soft electric-blue wash + fine architectural dot grid) */}
       <div className="relative w-full overflow-x-clip">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-        >
-          {/* Soft ambient electric-blue washes */}
-          <div className="absolute -top-8 left-1/2 -translate-x-1/2 w-[960px] h-[360px] rounded-full bg-[#38BDF8]/[0.09] dark:bg-[#1D6BFF]/[0.16] blur-[110px]" />
-          <div className="absolute top-[38%] -left-32 w-[460px] h-[420px] rounded-full bg-[#0EA5E9]/[0.06] dark:bg-[#0B45D6]/[0.12] blur-[110px]" />
-          <div className="absolute bottom-[12%] -right-24 w-[460px] h-[380px] rounded-full bg-[#1D6BFF]/[0.05] dark:bg-[#0EA5E9]/[0.10] blur-[110px]" />
-
-          {/* Clean faint architectural dot grid masked softly at edges */}
-          <div
-            className="absolute inset-0 opacity-65 dark:opacity-45"
-            style={{
-              backgroundImage:
-                'radial-gradient(circle, rgba(14, 165, 233, 0.22) 1px, transparent 1px)',
-              backgroundSize: '26px 26px',
-              maskImage:
-                'linear-gradient(to bottom, transparent 0%, #000 8%, #000 88%, transparent 100%)',
-              WebkitMaskImage:
-                'linear-gradient(to bottom, transparent 0%, #000 8%, #000 88%, transparent 100%)',
-            }}
-          />
-        </div>
-
-      {/* Main leaderboard content sitting cleanly above the subtle atmospheric layer */}
       <div
         id="leaderboard-results"
-        className="relative z-10 w-full max-w-[1360px] mx-auto px-4 sm:px-5 md:px-8 lg:px-12 pt-10 sm:pt-12 md:pt-14 scroll-mt-20"
+        className="relative z-10 w-full max-w-[1920px] mx-auto px-3 sm:px-4 md:px-5 lg:px-6 py-5 md:py-6 scroll-mt-20"
       >
         {/* Active search summary */}
         {isSearching && (
@@ -401,9 +332,6 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 mb-8 md:mb-11 md:items-end pt-1">
             {podiumGames.map((game, idx) => {
               const rank = idx + 1;
-              const rankMeta = getRankMeta(rank);
-              const ringStyle =
-                rankMeta?.podiumRingClass ?? 'border-[#E2E8F0] dark:border-white/[0.14]';
               const isCopied = copiedId === game.id;
               const isChamp = rank === 1;
 
@@ -411,20 +339,8 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                 <article
                   key={game.id}
                   onClick={() => onOpenProject(game)}
-                  className={`group relative cursor-pointer rounded-2xl bg-gradient-to-b from-[#111524] via-[#0B0E18] to-[#06080F] border shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)] transition-all duration-300 hover:-translate-y-1.5 overflow-hidden flex flex-col ${
-                    isChamp
-                      ? 'border-[#F5C542]/70 shadow-[0_22px_56px_-18px_rgba(245,197,66,0.34)]'
-                      : rank === 2
-                        ? 'border-[#CBD5E1]/45'
-                        : 'border-[#CD7F32]/50'
-                  } ${podiumOrderClass(rank)}`}
+                  className={`group relative cursor-pointer rounded-2xl bg-[#0B1120] border border-white/[0.1] hover:border-white/25 transition-all duration-300 hover:-translate-y-1 overflow-hidden flex flex-col ${podiumOrderClass(rank)}`}
                 >
-                  {isChamp && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#FDE68A] to-transparent z-20"
-                    />
-                  )}
                   <div
                     className={`relative w-full overflow-hidden bg-[#04060D] ${
                       isChamp ? 'aspect-[16/10]' : 'aspect-[16/9]'
@@ -439,32 +355,35 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"
                       />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#06080F]/95 via-[#06080F]/35 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#060911]/95 via-[#060911]/35 to-transparent" />
 
+                    {/* Top 3 rank badges ONLY use gold treatment */}
                     <span className="absolute top-3 left-3 flex items-center gap-1.5">
                       {isChamp ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-gradient-to-r from-[#FEF08A] via-[#F5C542] to-[#B45309] text-[#1A1202] text-[12.5px] font-black tabular-nums shadow-[0_6px_20px_-4px_rgba(245,197,66,0.75)]">
+                        <span className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-gradient-to-r from-[#FEF08A] via-[#F5C542] to-[#B45309] text-[#1A1202] text-[12.5px] font-black tabular-nums shadow-[0_6px_20px_-4px_rgba(245,197,66,0.7)]">
                           <Crown className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
                           <span>#1 GOLD</span>
                         </span>
                       ) : rank === 2 ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-gradient-to-r from-[#F8FAFC] via-[#CBD5E1] to-[#64748B] text-[#0F172A] text-[12px] font-black tabular-nums shadow-[0_6px_18px_-4px_rgba(203,213,225,0.55)]">
-                          <span>#2 SILVER</span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-gradient-to-r from-[#FDE68A] via-[#EAB308] to-[#A16207] text-[#1A1202] text-[12px] font-black tabular-nums shadow-[0_6px_18px_-4px_rgba(234,179,8,0.5)]">
+                          <span>#2</span>
                         </span>
                       ) : (
-                        <RankMedalBadge rank={rank} size="pill" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-gradient-to-r from-[#FCD34D] via-[#D97706] to-[#92400E] text-[#1A1202] text-[12px] font-black tabular-nums shadow-[0_6px_18px_-4px_rgba(217,119,6,0.45)]">
+                          <span>#3</span>
+                        </span>
                       )}
                     </span>
 
-                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-[11px] font-semibold text-[#FDE68A] border border-[#D4AF37]/30">
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-[11px] font-semibold text-white/90 border border-white/15">
                       {game.genre ?? game.category}
                     </span>
 
                     <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2 text-white">
                       <div className="min-w-0">
                         <h2
-                          className={`font-display font-extrabold tracking-[-0.025em] truncate ${
-                            isChamp ? 'text-[20px] sm:text-[21px] text-[#FFFBEB]' : 'text-[17.5px]'
+                          className={`font-display font-extrabold tracking-[-0.025em] truncate text-white ${
+                            isChamp ? 'text-[20px] sm:text-[21px]' : 'text-[17.5px]'
                           }`}
                         >
                           {game.title}
@@ -473,14 +392,14 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                           by {game.author}
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#D4AF37]/20 backdrop-blur-md border border-[#F5C542]/45 text-[12px] font-bold text-[#FDE68A] tabular-nums shrink-0">
-                        <Play className="w-3 h-3 fill-current" />
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/18 text-[12px] font-bold text-white tabular-nums shrink-0">
+                        <Play className="w-3 h-3 fill-white text-white" />
                         {(game.plays ?? 0).toLocaleString()}
                       </span>
                     </div>
                   </div>
 
-                  <div className="p-3 lg:p-3.5 flex items-center gap-2 mt-auto border-t border-[#D4AF37]/18 bg-[#080B14]">
+                  <div className="p-3 lg:p-3.5 flex items-center gap-2 mt-auto border-t border-white/[0.08] bg-[#070B14]">
                     <button
                       type="button"
                       onClick={(e) => void handleCopyPrompt(e, game)}
@@ -493,7 +412,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5 text-[#FCD34D] shrink-0" />
+                          <Copy className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
                           <span>
                             Copy<span className="md:hidden lg:inline"> Prompt</span>
                           </span>
@@ -506,7 +425,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#FDE68A] via-[#F59E0B] to-[#D97706] hover:brightness-110 text-[#110C02] text-[12px] lg:text-[12.5px] font-extrabold transition-all whitespace-nowrap shrink-0 shadow-[0_6px_18px_-6px_rgba(245,158,11,0.55)]"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#E0F2FE] text-[#050914] text-[12px] lg:text-[12.5px] font-bold transition-all whitespace-nowrap shrink-0"
                       >
                         <span>Play</span>
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -519,15 +438,11 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
           </div>
         )}
 
-        {/* Premium dark-and-gold gaming leaderboard table (Rank, Game, Plays, Action) */}
+        {/* Simple dark leaderboard table — gold reserved strictly for top 3 rank badges */}
         {listGames.length > 0 && (
-          <div className="relative rounded-2xl border border-[#D4AF37]/32 bg-gradient-to-b from-[#0C101C] via-[#080B14] to-[#05070D] backdrop-blur-md shadow-[0_26px_64px_-22px_rgba(0,0,0,0.88),0_0_50px_-24px_rgba(212,175,55,0.22)] overflow-hidden divide-y divide-[#D4AF37]/[0.12]">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#F5C542] to-transparent z-10"
-            />
+          <div className="relative rounded-2xl border border-white/[0.1] bg-[#0B1120] overflow-hidden divide-y divide-white/[0.07]">
             {/* Table header strip */}
-            <div className="hidden sm:flex items-center gap-4 px-5 py-3 bg-[#101423]/90 font-mono text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#FDE68A]/85">
+            <div className="hidden sm:flex items-center gap-4 px-5 py-3 bg-[#0F172A] font-mono text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#94A3B8]">
               <span className="w-10 text-center shrink-0">Rank</span>
               <span className="w-16 shrink-0" aria-hidden="true" />
               <span className="flex-1 min-w-0">Game</span>
@@ -540,27 +455,27 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
               const widthPct =
                 maxPlays > 0 ? Math.max(4, Math.round((plays / maxPlays) * 100)) : 4;
               const isCopied = copiedId === game.id;
-              const isTopTen = rank <= 10;
+              const isTopThree = rank <= 3;
 
               return (
                 <div
                   key={game.id}
                   onClick={() => onOpenProject(game)}
-                  className="group cursor-pointer px-3.5 sm:px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 hover:bg-[#D4AF37]/[0.07] transition-colors"
+                  className="group cursor-pointer px-3.5 sm:px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 hover:bg-white/[0.04] transition-colors"
                 >
                   <span
                     className={`w-10 h-8 inline-flex items-center justify-center rounded-lg border font-mono text-[12.5px] font-extrabold tabular-nums shrink-0 transition-colors ${
                       rank === 1
-                        ? 'bg-gradient-to-br from-[#FEF08A] via-[#F5C542] to-[#B45309] border-[#FDE68A] text-[#1A1202] shadow-[0_0_16px_-4px_rgba(245,197,66,0.7)]'
-                        : isTopTen
-                          ? 'bg-[#D4AF37]/15 border-[#D4AF37]/45 text-[#FDE68A] group-hover:border-[#F5C542]'
-                          : 'bg-white/[0.05] border-white/[0.12] text-[#CBD5E1] group-hover:border-[#D4AF37]/40 group-hover:text-[#FDE68A]'
+                        ? 'bg-gradient-to-br from-[#FEF08A] via-[#F5C542] to-[#B45309] border-[#FDE68A] text-[#1A1202] shadow-[0_0_16px_-4px_rgba(245,197,66,0.65)]'
+                        : isTopThree
+                          ? 'bg-gradient-to-br from-[#FDE68A]/90 via-[#EAB308]/90 to-[#A16207]/90 border-[#FCD34D]/80 text-[#1A1202]'
+                          : 'bg-white/[0.05] border-white/[0.12] text-[#CBD5E1] group-hover:border-white/25 group-hover:text-white'
                     }`}
                   >
                     #{rank}
                   </span>
 
-                  <div className="w-16 h-10 rounded-lg overflow-hidden bg-[#04060D] border border-[#D4AF37]/25 shrink-0">
+                  <div className="w-16 h-10 rounded-lg overflow-hidden bg-[#04060D] border border-white/[0.12] shrink-0">
                     {game.imageUrl && (
                       <img
                         src={game.imageUrl}
@@ -574,10 +489,10 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <h3 className="text-[14px] font-bold text-white group-hover:text-[#FDE68A] transition-colors truncate">
+                      <h3 className="text-[14px] font-bold text-white group-hover:text-[#7DD3FC] transition-colors truncate">
                         {game.title}
                       </h3>
-                      <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-[#D4AF37]/12 border border-[#D4AF37]/25 text-[10.5px] font-semibold text-[#FDE68A]/90 shrink-0">
+                      <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.1] text-[10.5px] font-semibold text-[#CBD5E1] shrink-0">
                         {game.genre ?? game.category}
                       </span>
                     </div>
@@ -587,7 +502,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                       </span>
                       <div className="hidden md:block flex-1 max-w-[240px] h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#B45309] via-[#F5C542] to-[#FEF08A]"
+                          className="h-full rounded-full bg-gradient-to-r from-[#1D6BFF] via-[#38BDF8] to-[#7DD3FC]"
                           style={{ width: `${widthPct}%` }}
                         />
                       </div>
@@ -595,8 +510,8 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                   </div>
 
                   <div className="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
-                    <span className="inline-flex items-center gap-1 text-[13px] font-bold text-[#FEF3C7] tabular-nums min-w-[74px] justify-end">
-                      <Play className="w-3 h-3 fill-[#FBBF24] text-[#FBBF24]" />
+                    <span className="inline-flex items-center gap-1 text-[13px] font-bold text-white tabular-nums min-w-[74px] justify-end">
+                      <Play className="w-3 h-3 fill-[#38BDF8] text-[#38BDF8]" />
                       {plays.toLocaleString()}
                     </span>
 
@@ -612,7 +527,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3 h-3 text-[#FCD34D]" />
+                          <Copy className="w-3 h-3 text-[#94A3B8]" />
                           <span>Copy</span>
                         </>
                       )}
@@ -624,7 +539,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#FDE68A] via-[#F59E0B] to-[#D97706] hover:brightness-110 text-[#110C02] text-[11.5px] font-extrabold transition-all whitespace-nowrap shadow-[0_4px_14px_-6px_rgba(245,158,11,0.55)]"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-[#E0F2FE] text-[#050914] text-[11.5px] font-bold transition-all whitespace-nowrap"
                       >
                         <span>Play</span>
                         <ExternalLink className="w-3 h-3" />
@@ -644,7 +559,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + LOAD_STEP)}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#FDE68A] via-[#F59E0B] to-[#D97706] hover:brightness-110 text-[#110C02] text-[13.5px] font-extrabold shadow-[0_10px_28px_-10px_rgba(245,158,11,0.55)] transition-all active:scale-95"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#090D16] dark:bg-white hover:bg-[#1E293B] dark:hover:bg-[#E0F2FE] text-white dark:text-[#050914] text-[13.5px] font-bold shadow-[0_10px_28px_-10px_rgba(2,10,34,0.45)] transition-all active:scale-95"
               >
                 <span>
                   Show more games ({Math.min(LOAD_STEP, remainingCount)} of {remainingCount}{' '}
@@ -674,10 +589,10 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
 
         {/* Game Suggestions Section at the bottom */}
         {suggestedGames.length > 0 && (
-          <div className="mt-14 pt-10 border-t border-[#E2E8F0] dark:border-white/[0.08]">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+          <div className="mt-6 pt-6 border-t border-[#E2E8F0] dark:border-white/[0.08]">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#0284C7] dark:text-[#69C8FF] mb-1">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#0284C7] dark:text-[#7DD3FC] mb-1">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Keep playing</span>
                 </span>
@@ -690,7 +605,7 @@ export function Leaderboard({ projects, onOpenProject }: LeaderboardProps) {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
               {suggestedGames.map((game) => (
                 <article
                   key={`sug-${game.id}`}

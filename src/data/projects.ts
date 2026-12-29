@@ -2,6 +2,8 @@ import importedGamesRaw from './importedGames.json';
 import promptshippedGamesRaw from './promptshippedGames.json';
 import vibegamerMultiplayerRaw from './vibegamerMultiplayer.json';
 import vibemodeAppsRaw from './vibemodeApps.json';
+import { auditProjectPrompt, type PromptSource } from './promptAudit';
+import type { ProjectMediaItem } from '../lib/media';
 
 export type ProjectCategory = 'Game' | 'App' | 'Dashboard';
 
@@ -23,6 +25,9 @@ export interface ShowcaseProject {
   description: string;
   prompt: string;
   promptWords: number;
+  originalPrompt?: string;
+  aiPrompt?: string;
+  promptSource?: PromptSource;
   year: number;
   released: string;
   author: string;
@@ -31,12 +36,17 @@ export interface ShowcaseProject {
   ownerId?: string;
   imageUrl?: string;
   imageAlt?: string;
+  media?: ProjectMediaItem[];
   proceduralVariant?: ProceduralVariant;
   demoKey?: DemoKey;
   featured?: boolean;
   span?: 'wide' | 'normal';
   isUserSubmitted?: boolean;
   source?: 'onepromptgame' | 'promptshipped' | 'vibegamer' | 'vibemode' | 'curated';
+  styles?: string[];
+  tags?: string[];
+  multiplayer?: boolean;
+  highGraphics?: boolean;
 }
 
 interface RawVibeModeApp {
@@ -226,6 +236,7 @@ const VIBEMODE_APPS: ShowcaseProject[] = (vibemodeAppsRaw as RawVibeModeApp[])
       featured: item.featured,
       span: 'normal',
       source: 'vibemode',
+      ...(item.styles ? { styles: item.styles } : {}),
     };
   });
 
@@ -277,6 +288,9 @@ const VIBEGAMER_MULTIPLAYER_GAMES: ShowcaseProject[] = (
       featured: true,
       span: 'normal',
       source: 'vibegamer',
+      multiplayer: game.multiplayer,
+      highGraphics: game.highGraphics,
+      ...(game.tags ? { tags: game.tags } : {}),
     };
   });
 
@@ -442,7 +456,28 @@ export const INITIAL_PROJECTS: ShowcaseProject[] = RAW_INITIAL_PROJECTS.filter((
   seenTitleKeys.add(titleKey);
   if (urlKey) seenUrls.add(urlKey);
   return true;
-}).map((project, idx) => ({
-  ...project,
-  index: String(idx + 1).padStart(2, '0'),
-}));
+}).map((project, idx) => {
+  const audited = auditProjectPrompt({
+    id: project.id,
+    title: project.title,
+    category: project.category,
+    genre: project.genre,
+    model: project.model,
+    author: project.author,
+    description: project.description,
+    prompt: project.prompt,
+    styles: project.styles,
+    tags: project.tags,
+    multiplayer: project.multiplayer,
+    highGraphics: project.highGraphics,
+    websiteUrl: project.websiteUrl,
+  });
+  return {
+    ...project,
+    index: String(idx + 1).padStart(2, '0'),
+    prompt: audited.prompt,
+    promptWords: audited.promptWords,
+    originalPrompt: audited.originalPrompt,
+    promptSource: audited.promptSource,
+  };
+});

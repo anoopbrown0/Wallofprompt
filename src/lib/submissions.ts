@@ -15,10 +15,14 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { isValidCoverImageData } from './imageUpload';
+import { resolveCoverFromMedia, sanitizeMediaList, type ProjectMediaItem } from './media';
+import type { PromptSource } from '../data/promptAudit';
 import type { ProjectCategory, ShowcaseProject } from '../data/projects';
 
 export const SUBMISSIONS_COLLECTION = 'submissions';
 export const URL_PATTERN = /^https?:\/\/[a-zA-Z0-9.-]+(:[0-9]+)?(\/.*)?$/;
+export const MIN_SUBMISSION_PROMPT_WORDS = 50;
+export const MAX_PROMPT_CHARS = 3000;
 
 export interface SubmissionDoc {
   ownerId: string;
@@ -27,10 +31,13 @@ export interface SubmissionDoc {
   summary: string;
   prompt: string;
   promptWords: number;
+  aiPrompt?: string;
+  promptSource?: PromptSource;
   websiteUrl: string;
   authorName: string;
   isPublic: boolean;
   coverImageData?: string;
+  media?: ProjectMediaItem[];
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
@@ -71,10 +78,12 @@ export function mapSubmissionToProject(
     released = 'December 2026';
   }
 
-  const coverUrl =
+  const sanitizedMedia = sanitizeMediaList(data.media);
+  const coverFromData =
     data.coverImageData && isValidCoverImageData(data.coverImageData)
       ? data.coverImageData
       : undefined;
+  const coverUrl = resolveCoverFromMedia(sanitizedMedia, coverFromData);
 
   return {
     id,
@@ -86,6 +95,8 @@ export function mapSubmissionToProject(
     description: data.summary,
     prompt: data.prompt,
     promptWords: data.promptWords,
+    ...(data.aiPrompt ? { aiPrompt: data.aiPrompt } : {}),
+    promptSource: data.promptSource ?? 'creator',
     websiteUrl: data.websiteUrl,
     year: 2026,
     released,
@@ -97,6 +108,7 @@ export function mapSubmissionToProject(
     ],
     imageUrl: coverUrl,
     imageAlt: coverUrl ? `${data.title} preview image` : undefined,
+    ...(sanitizedMedia.length > 0 ? { media: sanitizedMedia } : {}),
     proceduralVariant: variantMap[data.category],
     span: 'normal',
     isUserSubmitted: true,
@@ -154,15 +166,32 @@ export async function createSubmission(input: {
   websiteUrl: string;
   authorName: string;
   coverImageData?: string;
+  media?: ProjectMediaItem[];
 }): Promise<void> {
   const docPath = `${SUBMISSIONS_COLLECTION}/${input.id}`;
+  const cleanPrompt = input.prompt.trim().slice(0, MAX_PROMPT_CHARS);
+  const actualWords = cleanPrompt.split(/\s+/).filter(Boolean).length;
+  if (actualWords < MIN_SUBMISSION_PROMPT_WORDS) {
+    throw new Error(`Prompt must be at least ${MIN_SUBMISSION_PROMPT_WORDS} words.`);
+  }
+
+  const sanitizedMedia = sanitizeMediaList(input.media);
+  const coverFromMedia = resolveCoverFromMedia(sanitizedMedia);
+  const effectiveCover =
+    input.coverImageData && isValidCoverImageData(input.coverImageData)
+      ? input.coverImageData
+      : coverFromMedia && coverFromMedia.startsWith('data:image/') && isValidCoverImageData(coverFromMedia)
+        ? coverFromMedia
+        : undefined;
+
   const payload: Record<string, unknown> = {
     ownerId: input.ownerId.slice(0, 128),
     title: input.title.trim().slice(0, 80),
     category: input.category,
     summary: input.summary.trim().slice(0, 240),
-    prompt: input.prompt.trim().slice(0, 1200),
-    promptWords: Math.max(1, Math.min(300, Math.round(input.promptWords))),
+    prompt: cleanPrompt,
+    promptWords: Math.max(MIN_SUBMISSION_PROMPT_WORDS, Math.min(600, actualWords)),
+    promptSource: 'creator',
     websiteUrl: input.websiteUrl.trim().slice(0, 300),
     authorName: input.authorName.trim().slice(0, 60) || 'Creator',
     isPublic: true,
@@ -170,11 +199,11 @@ export async function createSubmission(input: {
     updatedAt: serverTimestamp(),
   };
 
-  if (input.coverImageData) {
-    if (!isValidCoverImageData(input.coverImageData)) {
-      throw new Error('Uploaded image failed format validation.');
-    }
-    payload.coverImageData = input.coverImageData;
+  if (effectiveCover) {
+    payload.coverImageData = effectiveCover;
+  }
+  if (sanitizedMedia.length > 0) {
+    payload.media = sanitizedMedia;
   }
 
   try {
