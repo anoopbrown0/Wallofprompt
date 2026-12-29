@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  Check,
-  Minus,
-  Move,
   Play,
-  Plus,
-  RotateCcw,
   Search,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import type { ShowcaseProject } from '../data/projects';
@@ -50,7 +44,7 @@ export const FEATURED_AI_TOOLS: AiToolDefinition[] = [
 ];
 
 /** Official crisp monochrome vector brand marks matching the reference hero strip. */
-function ToolEmblem({ id }: { id: string }) {
+export function ToolEmblem({ id }: { id: string }) {
   if (id === 'claude') {
     return (
       <svg viewBox="0 0 24 24" fill="none" className="w-[15px] h-[15px] shrink-0" aria-hidden="true">
@@ -96,6 +90,7 @@ function ToolEmblem({ id }: { id: string }) {
 
 interface AiToolsHeaderProps {
   projects: ShowcaseProject[];
+  sectionMode?: 'Game' | 'App';
   selectedToolId: string | null;
   searchQuery: string;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
@@ -106,57 +101,6 @@ interface AiToolsHeaderProps {
 
 type BreakpointKey = 'mobile' | 'tablet' | 'desktop';
 
-interface CardPlacement {
-  x: number;
-  y: number;
-  scale: number;
-}
-
-type CardLayoutMap = Record<BreakpointKey, CardPlacement>;
-
-const STORAGE_HERO_CARD_LAYOUT_KEY = 'wall_of_prompt_hero_card_layout';
-
-const DEFAULT_PLACEMENT: CardPlacement = { x: 0, y: 0, scale: 1 };
-
-const DEFAULT_LAYOUT_MAP: CardLayoutMap = {
-  mobile: { ...DEFAULT_PLACEMENT },
-  tablet: { ...DEFAULT_PLACEMENT },
-  desktop: { ...DEFAULT_PLACEMENT },
-};
-
-const BREAKPOINT_BOUNDS: Record<
-  BreakpointKey,
-  { minX: number; maxX: number; minY: number; maxY: number; minScale: number; maxScale: number; snaps: { l: number; c: number; r: number } }
-> = {
-  mobile: {
-    minX: -48,
-    maxX: 48,
-    minY: -44,
-    maxY: 64,
-    minScale: 0.72,
-    maxScale: 1.08,
-    snaps: { l: -28, c: 0, r: 28 },
-  },
-  tablet: {
-    minX: -220,
-    maxX: 40,
-    minY: -36,
-    maxY: 72,
-    minScale: 0.72,
-    maxScale: 1.16,
-    snaps: { l: -156, c: -78, r: 0 },
-  },
-  desktop: {
-    minX: -480,
-    maxX: 40,
-    minY: -36,
-    maxY: 84,
-    minScale: 0.72,
-    maxScale: 1.22,
-    snaps: { l: -320, c: -160, r: 0 },
-  },
-};
-
 function getBreakpointKey(): BreakpointKey {
   if (typeof window === 'undefined') return 'desktop';
   const w = window.innerWidth;
@@ -165,35 +109,9 @@ function getBreakpointKey(): BreakpointKey {
   return 'desktop';
 }
 
-function clampPlacement(bp: BreakpointKey, p: Partial<CardPlacement>): CardPlacement {
-  const b = BREAKPOINT_BOUNDS[bp];
-  const x = typeof p.x === 'number' && Number.isFinite(p.x) ? p.x : 0;
-  const y = typeof p.y === 'number' && Number.isFinite(p.y) ? p.y : 0;
-  const s = typeof p.scale === 'number' && Number.isFinite(p.scale) ? p.scale : 1;
-  return {
-    x: Math.round(Math.min(b.maxX, Math.max(b.minX, x))),
-    y: Math.round(Math.min(b.maxY, Math.max(b.minY, y))),
-    scale: Math.round(Math.min(b.maxScale, Math.max(b.minScale, s)) * 100) / 100,
-  };
-}
-
-function loadCardLayouts(): CardLayoutMap {
-  try {
-    const raw = localStorage.getItem(STORAGE_HERO_CARD_LAYOUT_KEY);
-    if (!raw) return DEFAULT_LAYOUT_MAP;
-    const parsed = JSON.parse(raw) as Partial<CardLayoutMap>;
-    return {
-      mobile: clampPlacement('mobile', parsed.mobile ?? {}),
-      tablet: clampPlacement('tablet', parsed.tablet ?? {}),
-      desktop: clampPlacement('desktop', parsed.desktop ?? {}),
-    };
-  } catch {
-    return DEFAULT_LAYOUT_MAP;
-  }
-}
-
 export function AiToolsHeader({
   projects,
+  sectionMode = 'Game',
   selectedToolId,
   searchQuery,
   searchInputRef,
@@ -201,24 +119,26 @@ export function AiToolsHeader({
   onSelectTool,
   onOpenProject,
 }: AiToolsHeaderProps) {
+  const isAppsMode = sectionMode === 'App';
   const trendingDeck = useMemo(() => {
-    const gamesWithShots = projects.filter(
-      (p) => p.category === 'Game' && Boolean(p.imageUrl)
+    const primary = projects.filter((p) =>
+      isAppsMode
+        ? (p.category === 'App' || p.category === 'Dashboard') && Boolean(p.imageUrl)
+        : p.category === 'Game' && Boolean(p.imageUrl)
     );
     const pool =
-      gamesWithShots.length >= 5
-        ? gamesWithShots
-        : [
-            ...gamesWithShots,
-            ...projects.filter(
-              (p) => p.category !== 'Game' && Boolean(p.imageUrl)
-            ),
-          ];
+      primary.length > 0
+        ? primary
+        : projects.filter((p) => Boolean(p.imageUrl));
     const sorted = [...pool].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0));
     return sorted.slice(0, 6);
-  }, [projects]);
+  }, [projects, isAppsMode]);
 
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [sectionMode]);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -227,63 +147,19 @@ export function AiToolsHeader({
   const [breakpoint, setBreakpoint] = useState<BreakpointKey>(() => getBreakpointKey());
   const isDesktop = breakpoint !== 'mobile';
 
-  const [layouts, setLayouts] = useState<CardLayoutMap>(() => loadCardLayouts());
-  const [isAdjusting, setIsAdjusting] = useState(false);
-  const [isMovingCard, setIsMovingCard] = useState(false);
-  const [isResizingCard, setIsResizingCard] = useState(false);
-
   const pointerStartRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const swapTimerRef = useRef<number | null>(null);
-  const moveStartRef = useRef<{ px: number; py: number; origX: number; origY: number } | null>(null);
-  const resizeStartRef = useRef<{ px: number; py: number; origScale: number } | null>(null);
-
-  const currentLayout = layouts[breakpoint];
-  const bounds = BREAKPOINT_BOUNDS[breakpoint];
-  const hasCustomLayout =
-    currentLayout.x !== 0 || currentLayout.y !== 0 || currentLayout.scale !== 1;
-
-  const updateCurrentLayout = useCallback(
-    (patch: Partial<CardPlacement>) => {
-      setLayouts((prev) => {
-        const nextForBp = clampPlacement(breakpoint, { ...prev[breakpoint], ...patch });
-        return { ...prev, [breakpoint]: nextForBp };
-      });
-    },
-    [breakpoint]
-  );
-
-  const resetCurrentLayout = useCallback(() => {
-    setLayouts((prev) => ({
-      ...prev,
-      [breakpoint]: { ...DEFAULT_PLACEMENT },
-    }));
-  }, [breakpoint]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_HERO_CARD_LAYOUT_KEY, JSON.stringify(layouts));
-    } catch {
-      // ignore storage errors
-    }
-  }, [layouts]);
 
   useEffect(() => {
     const onResize = () => setBreakpoint(getBreakpointKey());
     onResize();
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  useEffect(() => {
-    if (!isAdjusting) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsAdjusting(false);
-      }
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isAdjusting]);
+  }, []);
 
   const count = trendingDeck.length;
   const safeIndex = count > 0 ? ((activeIndex % count) + count) % count : 0;
@@ -315,7 +191,7 @@ export function AiToolsHeader({
   }, []);
 
   useEffect(() => {
-    if (count <= 1 || isPaused || isDragging || isAdjusting) return;
+    if (count <= 1 || isPaused || isDragging) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const intervalId = window.setInterval(() => {
@@ -324,36 +200,16 @@ export function AiToolsHeader({
     }, 4200);
 
     return () => window.clearInterval(intervalId);
-  }, [count, isPaused, isDragging, isAdjusting, safeIndex, goToIndex]);
+  }, [count, isPaused, isDragging, safeIndex, goToIndex]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('a, button, [data-resize-handle]')) return;
-    if (isAdjusting) {
-      moveStartRef.current = {
-        px: e.clientX,
-        py: e.clientY,
-        origX: currentLayout.x,
-        origY: currentLayout.y,
-      };
-      setIsMovingCard(true);
-      e.currentTarget.setPointerCapture(e.pointerId);
-      return;
-    }
+  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest('a, button, form, input, [role="tablist"]')) return;
     pointerStartRef.current = { x: e.clientX, y: e.clientY, moved: false };
     setIsDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isAdjusting && isMovingCard && moveStartRef.current) {
-      const dx = e.clientX - moveStartRef.current.px;
-      const dy = e.clientY - moveStartRef.current.py;
-      updateCurrentLayout({
-        x: moveStartRef.current.origX + dx,
-        y: moveStartRef.current.origY + dy,
-      });
-      return;
-    }
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (!isDragging || !pointerStartRef.current) return;
     const dx = e.clientX - pointerStartRef.current.x;
     const dy = e.clientY - pointerStartRef.current.y;
@@ -363,15 +219,7 @@ export function AiToolsHeader({
     setDragOffset({ x: dx, y: dy });
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isAdjusting && isMovingCard) {
-      setIsMovingCard(false);
-      moveStartRef.current = null;
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-      return;
-    }
+  const handlePointerUp = (e: React.PointerEvent<HTMLElement>) => {
     if (!isDragging) return;
     const dx = dragOffset.x;
     const wasTap = pointerStartRef.current && !pointerStartRef.current.moved;
@@ -386,40 +234,12 @@ export function AiToolsHeader({
       goToIndex(safeIndex + 1);
     } else if (dx >= 55 && count > 1) {
       goToIndex(safeIndex - 1);
-    } else if (wasTap && currentProject && !(e.target as HTMLElement).closest('a, button')) {
+    } else if (
+      wasTap &&
+      currentProject &&
+      !(e.target as HTMLElement).closest('a, button, form, input, [role="tablist"]')
+    ) {
       onOpenProject(currentProject);
-    }
-  };
-
-  const handleResizePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    resizeStartRef.current = {
-      px: e.clientX,
-      py: e.clientY,
-      origScale: currentLayout.scale,
-    };
-    setIsResizingCard(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const handleResizePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!isResizingCard || !resizeStartRef.current) return;
-    e.stopPropagation();
-    const dx = e.clientX - resizeStartRef.current.px;
-    const dy = e.clientY - resizeStartRef.current.py;
-    const delta = (dx * 0.55 + dy * 0.55) / 260;
-    updateCurrentLayout({
-      scale: resizeStartRef.current.origScale + delta,
-    });
-  };
-
-  const handleResizePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!isResizingCard) return;
-    e.stopPropagation();
-    setIsResizingCard(false);
-    resizeStartRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
     }
   };
 
@@ -431,51 +251,98 @@ export function AiToolsHeader({
   return (
     <section
       aria-labelledby="showcase-hero-heading"
-      className={`relative w-full overflow-x-clip ${
-        isAdjusting ? 'pb-16 sm:pb-16 md:pb-16 lg:pb-16' : 'pb-4 sm:pb-5 md:pb-5 lg:pb-6'
-      }`}
+      onPointerDown={breakpoint === 'mobile' ? handlePointerDown : undefined}
+      onPointerMove={breakpoint === 'mobile' ? handlePointerMove : undefined}
+      onPointerUp={breakpoint === 'mobile' ? handlePointerUp : undefined}
+      onPointerCancel={breakpoint === 'mobile' ? handlePointerUp : undefined}
+      style={breakpoint === 'mobile' ? { touchAction: 'pan-y' } : undefined}
+      className="relative w-full overflow-hidden rounded-b-[26px] md:rounded-none md:overflow-visible md:overflow-x-clip bg-[#040B1D] md:bg-transparent pb-5 sm:pb-6 md:pb-5 lg:pb-6 shadow-[0_14px_34px_-16px_rgba(2,10,34,0.45)] md:shadow-none"
     >
-      {/* Full-bleed electric-blue animated graph backdrop with rolling wave binary 0/1 separation */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[428px] sm:h-[448px] md:h-[336px] lg:h-[350px] overflow-visible">
+      {/* Mobile-only Netflix-style auto-swiping full-bleed background cards */}
+      {count > 0 && (
+        <div
+          aria-hidden="true"
+          className="md:hidden pointer-events-none absolute inset-0 overflow-hidden bg-[#040B1D]"
+        >
+          {trendingDeck.map((item, idx) => {
+            const active = idx === safeIndex;
+            if (!item.imageUrl) return null;
+            return (
+              <img
+                key={item.id}
+                src={item.imageUrl}
+                alt=""
+                referrerPolicy="no-referrer"
+                draggable={false}
+                className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 ease-out will-change-[opacity,transform] ${
+                  active ? 'opacity-100 scale-[1.03]' : 'opacity-0 scale-[1.08]'
+                }`}
+              />
+            );
+          })}
+          {/* Top vignette so header blends cleanly */}
+          <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#03091A]/80 via-[#03091A]/35 to-transparent" />
+          {/* Full readability scrim behind heading, search bar & AI icons */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#03091A]/96 via-[#040D22]/68 to-[#040D22]/32" />
+          {/* Subtle left/center radial darkening for crisp white text contrast */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_25%_45%,rgba(3,9,26,0.58)_0%,rgba(3,9,26,0.18)_62%,rgba(3,9,26,0.52)_100%)]" />
+          {/* Bottom subtle glass rim */}
+          <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+        </div>
+      )}
+
+      {/* Tablet & Desktop full-bleed electric-blue animated graph backdrop (unchanged) */}
+      <div className="hidden md:block pointer-events-none absolute inset-x-0 top-0 md:h-[348px] lg:h-[368px] overflow-visible">
         <NightMountainBackdrop />
       </div>
 
       {/* Main layout aligned cleanly with top logo & Prompt of the Month */}
       <div className="relative z-10 w-full max-w-[1360px] mx-auto px-4 sm:px-5 md:px-8 lg:px-12 grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-6 lg:gap-8 items-start">
-        {/* Left: Headline, subtitle, pill search bar, AI tool strip */}
-        <div className="md:col-span-6 lg:col-span-6 pt-6 sm:pt-8 md:pt-7 lg:pt-8 pb-1 md:pb-4 flex flex-col justify-start">
+        {/* Left: Headline, pill search bar, AI tool strip */}
+        <div className="md:col-span-6 lg:col-span-6 pt-14 sm:pt-16 md:pt-12 lg:pt-14 pb-0.5 md:pb-4 flex flex-col justify-start">
           <div className="max-w-[540px]">
+            {/* Mobile-only compact Netflix trending eyebrow pill */}
+            {currentProject && (
+              <button
+                type="button"
+                onClick={() => onOpenProject(currentProject)}
+                className="md:hidden mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#040D21]/72 backdrop-blur-md border border-[#FBBF24]/45 text-[11px] font-semibold text-white/95 shadow-[0_4px_14px_-4px_rgba(251,191,36,0.28)] max-w-full"
+              >
+                <span className="bg-gradient-to-r from-[#FDE68A] via-[#FBBF24] to-[#F59E0B] bg-clip-text text-transparent font-extrabold shrink-0">
+                  #{safeIndex + 1} Trending{isAppsMode ? ' App' : ''}
+                </span>
+                <span aria-hidden="true" className="opacity-45 shrink-0">·</span>
+                <span className="truncate max-w-[165px]">{currentProject.title}</span>
+              </button>
+            )}
+
             <h1
               id="showcase-hero-heading"
-              className="font-display text-[2.35rem] sm:text-[3rem] md:text-[2.15rem] lg:text-[3.2rem] font-extrabold tracking-[-0.035em] leading-[1.06] text-white"
+              className="font-display text-[1.95rem] sm:text-[2.45rem] md:text-[2.15rem] lg:text-[3.2rem] font-extrabold tracking-[-0.03em] md:tracking-[-0.035em] leading-[1.12] md:leading-[1.06] text-white drop-shadow-[0_2px_18px_rgba(2,6,20,0.72)] md:drop-shadow-none"
             >
               One great prompt
               <br />
               can build{' '}
-              <span className="font-cursive font-bold text-[1.22em] leading-[0.9] tracking-normal text-[#69C8FF] inline-block pr-1.5">
+              <span className="font-cursive font-bold text-[1.08em] md:text-[1.22em] leading-[1] md:leading-[0.9] tracking-normal text-[#7DD3FC] md:text-[#69C8FF] inline-block pr-1 md:pr-1.5">
                 anything
               </span>
               .
             </h1>
 
-            <p className="hidden sm:block mt-3 text-[15px] sm:text-[16px] text-white/90 font-medium leading-[1.45]">
-              Explore what people built. Copy the prompt. Make it yours.
-            </p>
-
             {/* Large crisp white pill search bar with dark circular arrow button */}
             <form
               onSubmit={handleSearchSubmit}
-              className="mt-4 sm:mt-5 md:mt-3.5 lg:mt-5 relative flex items-center w-full max-w-[510px] h-[52px] md:h-[48px] lg:h-[52px] rounded-full bg-white shadow-[0_12px_34px_-10px_rgba(2,11,36,0.6)] pl-4.5 pr-1.5"
+              className="mt-4 sm:mt-5 md:mt-3.5 lg:mt-5 relative flex items-center w-full max-w-[510px] h-[48px] md:h-[48px] lg:h-[52px] rounded-full bg-white/95 md:bg-white backdrop-blur-md md:backdrop-blur-none shadow-[0_12px_34px_-10px_rgba(2,11,36,0.7)] pl-4 pr-1.5"
             >
-              <Search className="w-4.5 h-4.5 text-[#334155] shrink-0" aria-hidden="true" />
+              <Search className="w-4 h-4 md:w-4.5 md:h-4.5 text-[#334155] shrink-0" aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Find a prompt, game or creator"
-                aria-label="Find a prompt, game or creator"
-                className="flex-1 min-w-0 bg-transparent px-3 text-[14.5px] font-medium text-[#0A0F1D] placeholder:text-[#475569] focus:outline-none"
+                placeholder={isAppsMode ? 'Find a prompt, app or creator' : 'Find a prompt, game or creator'}
+                aria-label={isAppsMode ? 'Find a prompt, app or creator' : 'Find a prompt, game or creator'}
+                className="flex-1 min-w-0 bg-transparent px-2.5 md:px-3 text-[14px] md:text-[14.5px] font-medium text-[#0A0F1D] placeholder:text-[#475569] focus:outline-none"
               />
               {searchQuery && (
                 <button
@@ -490,22 +357,22 @@ export function AiToolsHeader({
               <button
                 type="submit"
                 aria-label="Search prompts"
-                className="w-10 h-10 rounded-full bg-[#0A1020] hover:bg-[#17233D] text-white flex items-center justify-center shrink-0 transition-colors"
+                className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-[#0A1020] hover:bg-[#17233D] text-white flex items-center justify-center shrink-0 transition-colors"
               >
-                <ArrowRight className="w-4.5 h-4.5" />
+                <ArrowRight className="w-4 h-4 md:w-4.5 md:h-4.5" />
               </button>
             </form>
 
-            {/* Clean inline official AI tool row with hairline vertical dividers */}
+            {/* Clean inline official AI tool row (tablet & desktop hero only; shown on white section on mobile) */}
             <div
               role="group"
               aria-label="Filter by AI tool"
-              className="relative z-10 mt-5 md:mt-3.5 lg:mt-5 flex flex-wrap items-center gap-x-4 md:gap-x-3 lg:gap-x-4 gap-y-2"
+              className="hidden md:flex relative z-10 mt-3.5 lg:mt-5 flex-wrap items-center gap-x-3 lg:gap-x-4 gap-y-2"
             >
               {FEATURED_AI_TOOLS.map((tool, idx) => {
                 const active = selectedToolId === tool.id;
                 return (
-                  <div key={tool.id} className="inline-flex items-center gap-4 md:gap-3 lg:gap-4">
+                  <div key={tool.id} className="inline-flex items-center gap-3.5 md:gap-3 lg:gap-4">
                     {idx > 0 && (
                       <span aria-hidden="true" className="hidden lg:block h-4 w-px bg-white/30" />
                     )}
@@ -519,10 +386,10 @@ export function AiToolsHeader({
                           document.getElementById('wall')?.scrollIntoView({ behavior: 'smooth' });
                         }
                       }}
-                      className={`inline-flex items-center gap-1.5 text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 ${
+                      className={`inline-flex items-center gap-1.5 text-[12.5px] md:text-[13px] font-semibold transition-all whitespace-nowrap shrink-0 drop-shadow-[0_1px_6px_rgba(2,6,20,0.75)] md:drop-shadow-none ${
                         active
-                          ? 'text-[#69C8FF] scale-[1.03]'
-                          : 'text-white/90 hover:text-white'
+                          ? 'text-[#7DD3FC] md:text-[#69C8FF] scale-[1.03]'
+                          : 'text-white/95 md:text-white/90 hover:text-white'
                       }`}
                     >
                       <ToolEmblem id={tool.id} />
@@ -543,28 +410,62 @@ export function AiToolsHeader({
                 </button>
               )}
             </div>
+
+            {/* Mobile-only Netflix slide indicator dots & play count */}
+            {count > 1 && (
+              <div className="md:hidden mt-4 flex items-center justify-between gap-3">
+                <div
+                  role="tablist"
+                  aria-label={isAppsMode ? 'Featured trending apps' : 'Featured trending games'}
+                  className="flex items-center gap-1.5"
+                >
+                  {trendingDeck.map((item, idx) => {
+                    const active = idx === safeIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        aria-label={`Show ${item.title}`}
+                        onClick={() => goToIndex(idx)}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          active
+                            ? 'w-6 bg-[#7DD3FC] shadow-[0_0_8px_rgba(125,211,252,0.75)]'
+                            : 'w-1.5 bg-white/45 hover:bg-white/75'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                {currentProject && typeof currentProject.plays === 'number' && currentProject.plays > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenProject(currentProject)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/12 backdrop-blur-sm border border-white/15 text-[11px] font-semibold text-white/95 tabular-nums shrink-0"
+                  >
+                    <Play className="w-2.5 h-2.5 fill-white text-white" />
+                    <span>{currentProject.plays.toLocaleString()}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right: Adjustable, auto-swapping, draggable deck (resize & reposition on mobile, tablet, and desktop) */}
+        {/* Right: Locked, auto-swapping, swipeable hero card deck (Tablet & Desktop only) */}
         {currentProject && (
-          <div className="md:col-span-6 lg:col-span-6 flex justify-center md:justify-end md:pt-7 lg:pt-8">
-            <div
-              style={{
-                transform: `translate3d(${currentLayout.x}px, ${currentLayout.y}px, 0) scale(${currentLayout.scale})`,
-                transformOrigin: 'top center',
-                transition:
-                  isMovingCard || isResizingCard
-                    ? 'none'
-                    : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-              className="relative z-20 w-full max-w-[308px] sm:max-w-[336px] md:max-w-[350px] lg:max-w-[505px] md:mr-4 lg:mr-9 will-change-transform"
-            >
-              {/* Inner float wrapper kept separate with 3D perspective for clean layered card depth */}
+          <div className="hidden md:flex md:col-span-6 lg:col-span-6 justify-end md:pt-7 lg:pt-8">
+            <div className="relative z-20 w-full max-w-[330px] sm:max-w-[345px] md:max-w-[350px] lg:max-w-[560px] md:mr-4 lg:mr-0">
+              {/* Inner float wrapper kept separate with 3D perspective on tablet */}
               <div
-                style={{ perspective: '1100px', transformStyle: 'preserve-3d' }}
+                style={
+                  breakpoint === 'tablet'
+                    ? { perspective: '1100px', transformStyle: 'preserve-3d' }
+                    : undefined
+                }
                 className={`relative w-full ${
-                  isDesktop && !isPaused && !isDragging && !isAdjusting
+                  isDesktop && !isPaused && !isDragging
                     ? 'animate-hero-card-float'
                     : ''
                 }`}
@@ -574,7 +475,7 @@ export function AiToolsHeader({
                   setHoverShift({ x: 0, y: 0 });
                 }}
                 onMouseMove={(e) => {
-                  if (!isDesktop || isDragging || isAdjusting) return;
+                  if (!isDesktop || isDragging) return;
                   const rect = e.currentTarget.getBoundingClientRect();
                   const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
                   const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
@@ -583,34 +484,16 @@ export function AiToolsHeader({
                 onFocusCapture={() => setIsPaused(true)}
                 onBlurCapture={() => setIsPaused(false)}
               >
-                {/* Blueprint dashed selection frame & corner ticks when Adjust mode is active */}
-                {isAdjusting && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -inset-2 z-30 rounded-[24px] md:rounded-[20px] border border-dashed border-[#38BDF8] shadow-[0_0_24px_-6px_rgba(56,189,248,0.55)]"
-                  >
-                    <span className="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-[#7DD3FC]" />
-                    <span className="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2 border-[#7DD3FC]" />
-                    <span className="absolute -bottom-1 -left-1 w-3 h-3 border-b-2 border-l-2 border-[#7DD3FC]" />
-                  </div>
-                )}
-
-                {/* Third card deep in 3D stack (tablet & desktop) */}
-                {count > 2 && !isAdjusting && (
+                {/* Third card deep in 3D stack (tablet view only) */}
+                {count > 2 && (
                   <div
                     aria-hidden="true"
                     style={{
                       transformOrigin: 'center right',
-                      transform: isDesktop
-                        ? isDragging
-                          ? `translate3d(${50 + Math.min(Math.max(dragOffset.x * 0.06, -10), 10)}px, 24px, -74px) scale(0.93) rotateY(-17deg) rotateZ(6deg)`
-                          : `translate3d(${50 - hoverShift.x * 5}px, ${24 - hoverShift.y * 3}px, -74px) scale(0.93) rotateY(${-17 + hoverShift.x * 2.4}deg) rotateZ(6deg)`
-                        : 'translate3d(30px, 16px, -52px) scale(0.91) rotateY(-12deg) rotateZ(5.4deg)',
-                      transition: isDragging
-                        ? 'none'
-                        : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease',
+                      transform: 'translate3d(42px, 20px, -68px) scale(0.92) rotateY(-15deg) rotateZ(5.6deg)',
+                      transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease',
                     }}
-                    className="hidden md:block pointer-events-none absolute inset-0 rounded-[20px] md:rounded-2xl overflow-hidden bg-[#041028] border border-white/25 opacity-75 shadow-[0_26px_54px_-16px_rgba(2,11,36,0.75)]"
+                    className="hidden md:block lg:hidden pointer-events-none absolute inset-0 rounded-[20px] md:rounded-2xl overflow-hidden bg-[#041028] border border-white/25 opacity-75 shadow-[0_26px_54px_-16px_rgba(2,11,36,0.75)]"
                   >
                     {trendingDeck[(safeIndex + 2) % count]?.imageUrl && (
                       <img
@@ -625,24 +508,29 @@ export function AiToolsHeader({
                   </div>
                 )}
 
-                {/* Second card layered cleanly in 3D depth right behind active card */}
-                {count > 1 && !isAdjusting && (
+                {/* Second card: crisp 3D depth on tablet view only; subtle flat peek on mobile/desktop */}
+                {count > 1 && (
                   <div
                     aria-hidden="true"
                     style={{
-                      transformOrigin: 'center right',
-                      transform: isDesktop
-                        ? isDragging
-                          ? `translate3d(${27 + Math.min(Math.max(dragOffset.x * 0.12, -16), 16)}px, 13px, -32px) scale(0.97) rotateY(${-12 + dragOffset.x * 0.025}deg) rotateZ(${3.4 - dragOffset.x * 0.012}deg)`
-                          : `translate3d(${27 - hoverShift.x * 3.5}px, ${13 - hoverShift.y * 2.2}px, -32px) scale(0.97) rotateY(${-12 + hoverShift.x * 2}deg) rotateZ(3.4deg)`
-                        : isDragging
-                          ? `translate3d(${17 + Math.min(Math.max(dragOffset.x * 0.14, -12), 12)}px, 10px, -22px) scale(0.96) rotateY(-8deg) rotateZ(${3.4 - dragOffset.x * 0.016}deg)`
-                          : 'translate3d(17px, 10px, -22px) scale(0.96) rotateY(-8deg) rotateZ(3.4deg)',
+                      transformOrigin: breakpoint === 'tablet' ? 'center right' : 'center center',
+                      transform:
+                        breakpoint === 'tablet'
+                          ? 'translate3d(24px, 12px, -30px) scale(0.96) rotateY(-11deg) rotateZ(3.2deg)'
+                          : isDesktop
+                            ? 'translate3d(10px, 8px, 0) scale(0.985) rotate(1.6deg)'
+                            : isDragging
+                              ? `translate3d(${10 + Math.min(Math.max(dragOffset.x * 0.08, -8), 8)}px, 6px, 0) rotate(${1.5 - dragOffset.x * 0.01}deg)`
+                              : 'translate3d(8px, 6px, 0) rotate(2deg)',
                       transition: isDragging
                         ? 'none'
                         : 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 350ms ease',
                     }}
-                    className="pointer-events-none absolute inset-0 rounded-[20px] md:rounded-2xl overflow-hidden bg-[#061530] border border-white/35 opacity-95 shadow-[0_26px_52px_-12px_rgba(2,11,36,0.78),0_0_0_1px_rgba(105,200,255,0.18)]"
+                    className={`pointer-events-none absolute inset-0 rounded-[20px] md:rounded-2xl overflow-hidden bg-[#061530] ${
+                      breakpoint === 'tablet'
+                        ? 'border border-white/35 opacity-95 shadow-[0_26px_52px_-12px_rgba(2,11,36,0.78),0_0_0_1px_rgba(105,200,255,0.18)]'
+                        : 'border border-white/15 opacity-75 shadow-[0_18px_36px_-14px_rgba(2,11,36,0.65)]'
+                    }`}
                   >
                     {trendingDeck[(safeIndex + 1) % count]?.imageUrl && (
                       <img
@@ -650,10 +538,18 @@ export function AiToolsHeader({
                         alt=""
                         referrerPolicy="no-referrer"
                         draggable={false}
-                        className="w-full h-full object-cover opacity-90"
+                        className={`w-full h-full object-cover ${
+                          breakpoint === 'tablet' ? 'opacity-90' : 'opacity-65'
+                        }`}
                       />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-br from-[#061530]/15 via-transparent to-[#020B24]/48" />
+                    <div
+                      className={`absolute inset-0 ${
+                        breakpoint === 'tablet'
+                          ? 'bg-gradient-to-br from-[#061530]/15 via-transparent to-[#020B24]/48'
+                          : 'bg-[#061530]/35'
+                      }`}
+                    />
                   </div>
                 )}
 
@@ -663,29 +559,25 @@ export function AiToolsHeader({
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
                   style={{
-                    transform: isAdjusting
-                      ? 'none'
-                      : isDesktop
+                    transform:
+                      breakpoint === 'tablet'
                         ? isDragging
-                          ? `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.14}px, 16px) rotate(${dragOffset.x * 0.018}deg)`
-                          : `translate3d(${hoverShift.x * 4}px, ${hoverShift.y * 3}px, 16px) perspective(1000px) rotateY(${hoverShift.x * 2}deg) rotateX(${-hoverShift.y * 1.6}deg) rotateZ(-0.6deg)`
-                        : isDragging
-                          ? `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.16}px, 12px) rotate(${-2 + dragOffset.x * 0.035}deg)`
-                          : 'translate3d(0, 0, 12px) rotate(-2deg)',
-                    transition:
-                      isDragging || isMovingCard
-                        ? 'none'
-                        : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    touchAction: isAdjusting ? 'none' : 'pan-y',
+                          ? `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.14}px, 14px) rotate(${dragOffset.x * 0.02}deg)`
+                          : 'translate3d(0, 0, 14px) rotateZ(-0.6deg)'
+                        : isDesktop
+                          ? isDragging
+                            ? `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.14}px, 0) rotate(${dragOffset.x * 0.018}deg)`
+                            : `translate3d(${hoverShift.x * 4}px, ${hoverShift.y * 3}px, 0) perspective(1000px) rotateY(${hoverShift.x * 2}deg) rotateX(${-hoverShift.y * 1.6}deg)`
+                          : isDragging
+                            ? `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.16}px, 0) rotate(${-2 + dragOffset.x * 0.035}deg)`
+                            : 'rotate(-2deg)',
+                    transition: isDragging
+                      ? 'none'
+                      : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    touchAction: 'pan-y',
                   }}
-                  className={`relative z-10 w-full rounded-[20px] md:rounded-2xl overflow-hidden bg-[#040D21] border border-white/28 shadow-[0_26px_54px_-14px_rgba(2,11,36,0.74),0_4px_16px_rgba(2,11,36,0.3)] aspect-[16/9] md:aspect-auto md:h-[260px] lg:h-[268px] select-none will-change-transform ${
-                    isAdjusting
-                      ? isMovingCard
-                        ? 'cursor-grabbing'
-                        : 'cursor-move'
-                      : isDragging
-                        ? 'cursor-grabbing'
-                        : 'cursor-grab'
+                  className={`relative z-10 w-full rounded-[20px] md:rounded-2xl overflow-hidden bg-[#040D21] border border-white/24 md:border-white/28 lg:border-white/24 shadow-[0_26px_54px_-14px_rgba(2,11,36,0.74),0_4px_16px_rgba(2,11,36,0.3)] aspect-[16/10] md:aspect-auto md:h-[260px] lg:h-[340px] select-none will-change-transform ${
+                    isDragging ? 'cursor-grabbing' : 'cursor-grab'
                   }`}
                 >
                   {/* Complete full-bleed banner image */}
@@ -717,196 +609,62 @@ export function AiToolsHeader({
                       )}
                     </div>
 
-                    {/* Adjust toggle pill (move & resize on mobile, tablet, and desktop) */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsAdjusting((prev) => !prev);
-                      }}
-                      aria-pressed={isAdjusting}
-                      aria-label={isAdjusting ? 'Finish adjusting card' : 'Adjust card position and size'}
-                      title={isAdjusting ? 'Done adjusting' : 'Move or resize card'}
-                      className={`absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full backdrop-blur-md border text-[11px] font-mono font-semibold transition-all shadow-md ${
-                        isAdjusting
-                          ? 'bg-[#38BDF8] border-[#BAE6FD] text-[#041126]'
-                          : 'bg-[#040D21]/78 hover:bg-[#081C44]/92 border-white/25 text-white/95'
-                      }`}
-                    >
-                      {isAdjusting ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" strokeWidth={2.6} />
-                          <span>Done</span>
-                        </>
-                      ) : (
-                        <>
-                          <SlidersHorizontal className="w-3 h-3" />
-                          <span>Adjust</span>
-                        </>
-                      )}
-                    </button>
-
-                    {/* Subtle drag-to-move hint overlay while adjusting */}
-                    {isAdjusting && (
-                      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#041126]/38 backdrop-blur-[1px]">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#041126]/88 border border-[#38BDF8]/55 text-[#E0F2FE] font-mono text-[11px] font-medium shadow-lg">
-                          <Move className="w-3.5 h-3.5 text-[#38BDF8]" />
-                          <span>Drag to move</span>
-                        </span>
-                      </div>
-                    )}
-
                     {/* Bottom trending strip & clickable swap dots */}
-                    {!isAdjusting && (
-                      <>
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#040D21]/90 via-[#040D21]/45 to-transparent"
-                        />
-                        <div className="absolute bottom-3 inset-x-3 sm:inset-x-3.5 z-10 flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#040D21]/72 backdrop-blur-md border border-white/15 text-[11px] sm:text-[11.5px] font-medium text-white/90 whitespace-nowrap">
-                            <span className="text-[#69C8FF] font-semibold">
-                              #{safeIndex + 1} Trending
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#040D21]/90 via-[#040D21]/45 to-transparent"
+                    />
+                    <div className="absolute bottom-3 inset-x-3 sm:inset-x-3.5 z-10 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#040D21]/72 backdrop-blur-md border border-white/15 text-[11px] sm:text-[11.5px] font-medium text-white/90 whitespace-nowrap">
+                        <span className="text-[#69C8FF] font-semibold">
+                          #{safeIndex + 1} Trending{isAppsMode ? ' App' : ''}
+                        </span>
+                        <span aria-hidden="true" className="hidden lg:inline opacity-50">·</span>
+                        <span className="hidden lg:inline truncate">{currentProject.genre ?? currentProject.category}</span>
+                        {typeof currentProject.plays === 'number' && currentProject.plays > 0 && (
+                          <>
+                            <span aria-hidden="true" className="opacity-50">·</span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-white tabular-nums shrink-0">
+                              <Play className="w-2.5 h-2.5 fill-white text-white" />
+                              {currentProject.plays.toLocaleString()}
                             </span>
-                            <span aria-hidden="true" className="hidden lg:inline opacity-50">·</span>
-                            <span className="hidden lg:inline truncate">{currentProject.genre ?? currentProject.category}</span>
-                            {typeof currentProject.plays === 'number' && currentProject.plays > 0 && (
-                              <>
-                                <span aria-hidden="true" className="opacity-50">·</span>
-                                <span className="inline-flex items-center gap-1 font-semibold text-white tabular-nums shrink-0">
-                                  <Play className="w-2.5 h-2.5 fill-white text-white" />
-                                  {currentProject.plays.toLocaleString()}
-                                </span>
-                              </>
-                            )}
-                          </span>
+                          </>
+                        )}
+                      </span>
 
-                          {count > 1 && (
-                            <div
-                              role="tablist"
-                              aria-label="Featured trending games"
-                              className="flex items-center gap-1.5 shrink-0"
-                            >
-                              {trendingDeck.map((item, idx) => {
-                                const active = idx === safeIndex;
-                                return (
-                                  <button
-                                    key={item.id}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={active}
-                                    aria-label={`Show ${item.title}`}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      goToIndex(idx);
-                                    }}
-                                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                                      active
-                                        ? 'w-5 bg-[#69C8FF]'
-                                        : 'w-1.5 bg-white/50 hover:bg-white/80'
-                                    }`}
-                                  />
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {/* Bottom-right corner resize handle (mouse & touch) */}
-                {isAdjusting && (
-                  <button
-                    type="button"
-                    data-resize-handle="true"
-                    onPointerDown={handleResizePointerDown}
-                    onPointerMove={handleResizePointerMove}
-                    onPointerUp={handleResizePointerUp}
-                    onPointerCancel={handleResizePointerUp}
-                    aria-label="Drag to resize card"
-                    title="Drag to resize"
-                    style={{ touchAction: 'none' }}
-                    className="absolute -bottom-3 -right-3 z-40 w-8 h-8 rounded-full bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#041126] ring-2 ring-white dark:ring-[#060913] shadow-[0_8px_20px_-4px_rgba(56,189,248,0.85)] flex items-center justify-center cursor-nwse-resize"
-                  >
-                    <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" aria-hidden="true">
-                      <path
-                        d="M13 3L3 13M13 8L8 13M13 12L12 13"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </button>
-                )}
-              </div>
-
-              {/* Compact monospace Adjust toolbar (live x/y/size readout, snap L/C/R, resize -/+, reset) */}
-              {isAdjusting && (
-                <div
-                  role="toolbar"
-                  aria-label="Card position and size controls"
-                  className="absolute left-1/2 -translate-x-1/2 top-[calc(100%+12px)] z-40 flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 rounded-full bg-[#041126]/95 backdrop-blur-xl border border-[#38BDF8]/40 text-white shadow-[0_14px_32px_-8px_rgba(2,11,36,0.75)] font-mono text-[10.5px] whitespace-nowrap"
-                >
-                  <span className="text-[#7DD3FC] tabular-nums pr-1 border-r border-white/15">
-                    x:{currentLayout.x} y:{currentLayout.y} · {Math.round(currentLayout.scale * 100)}%
-                  </span>
-
-                  <div className="flex items-center gap-0.5 pr-1 border-r border-white/15" aria-label="Align card horizontally">
-                    {(['l', 'c', 'r'] as const).map((slot) => {
-                      const targetX = bounds.snaps[slot];
-                      const active = Math.abs(currentLayout.x - targetX) <= 4;
-                      return (
-                        <button
-                          key={slot}
-                          type="button"
-                          onClick={() => updateCurrentLayout({ x: targetX })}
-                          aria-label={`Align ${slot === 'l' ? 'left' : slot === 'c' ? 'center' : 'right'}`}
-                          className={`w-5 h-5 rounded text-[10px] font-bold uppercase transition-colors ${
-                            active
-                              ? 'bg-[#38BDF8]/30 text-[#7DD3FC]'
-                              : 'text-white/70 hover:text-white hover:bg-white/10'
-                          }`}
+                      {count > 1 && (
+                        <div
+                          role="tablist"
+                          aria-label={isAppsMode ? 'Featured trending apps' : 'Featured trending games'}
+                          className="flex items-center gap-1.5 shrink-0"
                         >
-                          {slot}
-                        </button>
-                      );
-                    })}
+                          {trendingDeck.map((item, idx) => {
+                            const active = idx === safeIndex;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                aria-label={`Show ${item.title}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  goToIndex(idx);
+                                }}
+                                className={`h-1.5 rounded-full transition-all duration-300 ${
+                                  active
+                                    ? 'w-5 bg-[#69C8FF]'
+                                    : 'w-1.5 bg-white/50 hover:bg-white/80'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => updateCurrentLayout({ scale: currentLayout.scale - 0.06 })}
-                    disabled={currentLayout.scale <= bounds.minScale}
-                    aria-label="Shrink card"
-                    className="w-5 h-5 rounded inline-flex items-center justify-center text-white/85 hover:bg-white/15 disabled:opacity-35"
-                  >
-                    <Minus className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateCurrentLayout({ scale: currentLayout.scale + 0.06 })}
-                    disabled={currentLayout.scale >= bounds.maxScale}
-                    aria-label="Enlarge card"
-                    className="w-5 h-5 rounded inline-flex items-center justify-center text-white/85 hover:bg-white/15 disabled:opacity-35"
-                  >
-                    <Plus className="w-3 h-3" />
-                  </button>
-
-                  {hasCustomLayout && (
-                    <button
-                      type="button"
-                      onClick={resetCurrentLayout}
-                      aria-label="Reset card position and size"
-                      title="Reset to default"
-                      className="ml-0.5 w-5 h-5 rounded inline-flex items-center justify-center text-[#93C5FD] hover:text-white hover:bg-white/15 border-l border-white/15 pl-1"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                    </button>
-                  )}
                 </div>
-              )}
+              </div>
             </div>
           </div>
         )}

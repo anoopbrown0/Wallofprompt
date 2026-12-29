@@ -34,7 +34,7 @@ import { useAuth } from './context/AuthContext';
 import { BrandLogo } from './components/BrandLogo';
 import { BottomDock } from './components/BottomDock';
 import { ProjectCard } from './components/ProjectCard';
-import { AiToolsHeader, FEATURED_AI_TOOLS } from './components/AiToolsHeader';
+import { AiToolsHeader, FEATURED_AI_TOOLS, ToolEmblem } from './components/AiToolsHeader';
 import { ProductOfTheMonth } from './components/ProductOfTheMonth';
 import { FeaturedRankedSection } from './components/FeaturedRankedSection';
 import { Leaderboard } from './components/Leaderboard';
@@ -91,17 +91,17 @@ export default function App() {
   });
 
   const [activeView, setActiveView] = useState<'discover' | 'showcase' | 'leaderboard'>('discover');
-  const [filter, setFilter] = useState<FilterMode>('All');
+  const [filter, setFilter] = useState<FilterMode>('Game');
   const [selectedGenre, setSelectedGenre] = useState<string>('All');
   const [sortMode, setSortMode] = useState<SortMode>('curated');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
-  const [visibleCount, setVisibleCount] = useState(20);
+  const [visibleCount, setVisibleCount] = useState(24);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
 
   useEffect(() => {
-    setVisibleCount(20);
+    setVisibleCount(24);
   }, [filter, selectedGenre, selectedToolId, sortMode, searchQuery]);
 
   useEffect(() => {
@@ -198,7 +198,7 @@ export default function App() {
     () => ({
       All: allProjects.length,
       Game: allProjects.filter((p) => p.category === 'Game').length,
-      App: allProjects.filter((p) => p.category === 'App').length,
+      App: allProjects.filter((p) => p.category === 'App' || p.category === 'Dashboard').length,
       Dashboard: allProjects.filter((p) => p.category === 'Dashboard').length,
       Interactive: allProjects.filter((p) => Boolean(p.demoKey)).length,
       Community: allProjects.filter((p) => Boolean(p.isUserSubmitted)).length,
@@ -209,13 +209,18 @@ export default function App() {
 
   const availableGenres = useMemo(() => {
     const counts = new Map<string, number>();
+    const isAppsView = filter === 'App' || filter === 'Dashboard';
     for (const p of allProjects) {
-      if (p.category === 'Game' && p.genre) {
+      if (isAppsView) {
+        if ((p.category === 'App' || p.category === 'Dashboard') && p.genre) {
+          counts.set(p.genre, (counts.get(p.genre) ?? 0) + 1);
+        }
+      } else if (p.category === 'Game' && p.genre) {
         counts.set(p.genre, (counts.get(p.genre) ?? 0) + 1);
       }
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [allProjects]);
+  }, [allProjects, filter]);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -223,7 +228,9 @@ export default function App() {
       if (filter === 'Saved' && !savedIds.includes(project.id)) return false;
       if (filter === 'Interactive' && !project.demoKey) return false;
       if (filter === 'Community' && !project.isUserSubmitted) return false;
-      if (
+      if (filter === 'App') {
+        if (project.category !== 'App' && project.category !== 'Dashboard') return false;
+      } else if (
         filter !== 'All' &&
         filter !== 'Saved' &&
         filter !== 'Interactive' &&
@@ -232,7 +239,10 @@ export default function App() {
       ) {
         return false;
       }
-      if (selectedGenre !== 'All' && (filter === 'Game' || filter === 'All')) {
+      if (
+        selectedGenre !== 'All' &&
+        (filter === 'Game' || filter === 'App' || filter === 'Dashboard' || filter === 'All')
+      ) {
         if (project.genre !== selectedGenre) return false;
       }
       if (selectedToolId) {
@@ -265,6 +275,9 @@ export default function App() {
     if (sortMode === 'title') {
       return [...list].sort((a, b) => a.title.localeCompare(b.title));
     }
+    if (filter === 'App' || filter === 'Dashboard') {
+      return [...list].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0));
+    }
     return list;
   }, [allProjects, filter, selectedGenre, selectedToolId, savedIds, searchQuery, sortMode]);
 
@@ -277,6 +290,13 @@ export default function App() {
     return allProjects
       .filter((p) => p.category === 'Game' && Boolean(p.imageUrl))
       .sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0) || a.title.localeCompare(b.title))
+      .slice(0, 6);
+  }, [allProjects]);
+
+  const featuredApps = useMemo(() => {
+    return allProjects
+      .filter((p) => (p.category === 'App' || p.category === 'Dashboard') && Boolean(p.imageUrl))
+      .sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0) || (b.likes ?? 0) - (a.likes ?? 0))
       .slice(0, 6);
   }, [allProjects]);
 
@@ -608,6 +628,7 @@ export default function App() {
           <>
             <AiToolsHeader
               projects={allProjects}
+              sectionMode={filter === 'App' ? 'App' : 'Game'}
               selectedToolId={selectedToolId}
               searchQuery={searchQuery}
               searchInputRef={searchInputRef}
@@ -621,15 +642,61 @@ export default function App() {
               onOpenProject={(project) => setActiveProjectId(project.id)}
             />
 
+            {/* Mobile-only AI tools strip displayed on the white section directly above Prompt of the Month */}
+            <div
+              role="group"
+              aria-label="Filter by AI tool"
+              className="md:hidden w-full max-w-[1360px] mx-auto px-3 sm:px-5 pt-3.5 pb-1 flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar"
+            >
+              {FEATURED_AI_TOOLS.map((tool) => {
+                const active = selectedToolId === tool.id;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      const next = active ? null : tool.id;
+                      setSelectedToolId(next);
+                      if (next) {
+                        document.getElementById('wall')?.scrollIntoView({ behavior: 'smooth' });
+                      }
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11.5px] sm:text-[12.5px] font-semibold transition-all whitespace-nowrap shrink-0 border ${
+                      active
+                        ? 'bg-[#090D16] dark:bg-white text-white dark:text-[#090D16] border-transparent shadow-sm'
+                        : 'bg-white dark:bg-[#0F172A] text-[#1E293B] dark:text-[#E2E8F0] border-[#E2E8F0] dark:border-white/15 hover:border-[#090D16]/40 dark:hover:border-white/35'
+                    }`}
+                  >
+                    <ToolEmblem id={tool.id} />
+                    <span>{tool.name}</span>
+                  </button>
+                );
+              })}
+
+              {selectedToolId && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedToolId(null)}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full text-[11.5px] font-semibold text-[#0284C7] dark:text-[#7DD3FC] whitespace-nowrap shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
+
             {!searchQuery.trim() && !selectedToolId && (
               <>
                 <ProductOfTheMonth
                   projects={allProjects}
+                  sectionMode={filter === 'App' ? 'App' : 'Game'}
                   onOpenProject={(project) => setActiveProjectId(project.id)}
                 />
                 <div className="hidden sm:block">
                   <FeaturedRankedSection
                     projects={allProjects}
+                    sectionMode={filter === 'App' ? 'App' : 'Game'}
                     savedIds={savedIds}
                     likedIds={likedIds}
                     onToggleSave={toggleSave}
@@ -724,9 +791,17 @@ export default function App() {
                 </div>
               </div>
 
-              {(filter === 'Game' || selectedGenre !== 'All') && availableGenres.length > 0 && (
+              {(filter === 'Game' ||
+                filter === 'App' ||
+                filter === 'Dashboard' ||
+                selectedGenre !== 'All') &&
+                availableGenres.length > 0 && (
                 <div
-                  aria-label="Filter games by genre"
+                  aria-label={
+                    filter === 'App' || filter === 'Dashboard'
+                      ? 'Filter apps by segment'
+                      : 'Filter games by genre'
+                  }
                   className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth"
                 >
                   <button
@@ -741,7 +816,7 @@ export default function App() {
                         : 'bg-white dark:bg-[#0F172A] text-[#334155] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-white/15 hover:border-[#090D16]/40 dark:hover:border-white/35'
                     }`}
                   >
-                    All genres
+                    {filter === 'App' || filter === 'Dashboard' ? 'All segments' : 'All genres'}
                   </button>
                   {availableGenres.map(([genre, count]) => {
                     const active = selectedGenre === genre;
@@ -769,18 +844,54 @@ export default function App() {
                 </div>
               )}
 
+              {searchQuery.trim() && featuredApps.length > 0 && (
+                <div className="rounded-2xl border border-[#E2E8F0] dark:border-white/10 bg-[#F8FAFC]/80 dark:bg-[#0B1221]/80 p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-[17px] sm:text-[19px] font-bold tracking-[-0.02em] text-[#0A0F1D] dark:text-white">
+                      Featured &amp; Recent Apps
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setFilter('App');
+                      }}
+                      className="text-[12.5px] font-semibold text-[#0284C7] dark:text-[#69C8FF] hover:underline whitespace-nowrap"
+                    >
+                      Explore all apps
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
+                    {featuredApps.map((app) => (
+                      <ProjectCard
+                        key={`search-app-${app.id}`}
+                        project={app}
+                        isSaved={savedIds.includes(app.id)}
+                        isLiked={likedIds.includes(app.id)}
+                        likeCount={(app.likes ?? 0) + (likedIds.includes(app.id) ? 1 : 0)}
+                        onToggleSave={toggleSave}
+                        onToggleLike={toggleLike}
+                        onOpen={(p) => setActiveProjectId(p.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {filteredProjects.length > 0 ? (
                 <div id="latest" className="space-y-5 sm:space-y-7 scroll-mt-20">
                   <div>
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4 mb-2.5 sm:mb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4 mb-3 sm:mb-4">
                       <h2 className="font-display text-[20px] sm:text-[24px] font-bold tracking-[-0.025em] leading-tight text-[#0A0F1D] dark:text-white">
-                        {showSplitHome
-                          ? 'Latest game uploads'
-                          : selectedGenre !== 'All'
-                            ? `${selectedGenre} games`
-                            : filter === 'All'
-                              ? 'All builds'
-                              : `${filterItems.find((i) => i.id === filter)?.label ?? filter}`}
+                        {searchQuery.trim()
+                          ? `Search results for "${searchQuery.trim()}"`
+                          : showSplitHome
+                            ? 'Latest game uploads'
+                            : selectedGenre !== 'All'
+                              ? `${selectedGenre} ${filter === 'App' || filter === 'Dashboard' ? 'apps' : 'games'}`
+                              : filter === 'All'
+                                ? 'All builds'
+                                : `${filterItems.find((i) => i.id === filter)?.label ?? filter}`}
                       </h2>
                       <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0">
                         <span className="text-[12px] sm:text-[12.5px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
@@ -800,7 +911,13 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-0 sm:gap-x-4 sm:gap-y-6">
+                    <div
+                      className={
+                        searchQuery.trim()
+                          ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5'
+                          : 'grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5 lg:gap-4'
+                      }
+                    >
                       {latestUploads.map((project) => {
                         const isOwner = Boolean(
                           project.isUserSubmitted && user && project.ownerId === user.uid
@@ -811,7 +928,7 @@ export default function App() {
                             project={project}
                             isSaved={savedIds.includes(project.id)}
                             isLiked={likedIds.includes(project.id)}
-                            likeCount={likedIds.includes(project.id) ? 1 : 0}
+                            likeCount={(project.likes ?? 0) + (likedIds.includes(project.id) ? 1 : 0)}
                             canEditImage={isOwner}
                             onToggleSave={toggleSave}
                             onToggleLike={toggleLike}
@@ -826,11 +943,11 @@ export default function App() {
                       <div className="mt-5 sm:mt-6 flex flex-col items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setVisibleCount((c) => c + 20)}
+                          onClick={() => setVisibleCount((c) => c + 24)}
                           className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-white/15 hover:border-[#090D16]/40 dark:hover:border-white/35 text-[#090D16] dark:text-white text-[13.5px] font-semibold transition-all shadow-sm hover:shadow-md"
                         >
                           <span>
-                            Show more ({Math.min(20, remainingCount)} of {remainingCount} left)
+                            Show more ({Math.min(24, remainingCount)} of {remainingCount} left)
                           </span>
                         </button>
                       </div>
@@ -839,7 +956,7 @@ export default function App() {
 
                   {moreBuilds.length > 0 && (
                     <div>
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4 mb-2.5 sm:mb-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4 mb-3 sm:mb-4">
                         <h2 className="font-display text-[20px] sm:text-[24px] font-bold tracking-[-0.025em] leading-tight text-[#0A0F1D] dark:text-white">
                           Apps &amp; dashboards
                         </h2>
@@ -848,7 +965,7 @@ export default function App() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-0 sm:gap-x-4 sm:gap-y-6">
+                      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5 lg:gap-4">
                         {moreBuilds.map((project) => {
                           const isOwner = Boolean(
                             project.isUserSubmitted && user && project.ownerId === user.uid
@@ -859,7 +976,7 @@ export default function App() {
                               project={project}
                               isSaved={savedIds.includes(project.id)}
                               isLiked={likedIds.includes(project.id)}
-                              likeCount={likedIds.includes(project.id) ? 1 : 0}
+                              likeCount={(project.likes ?? 0) + (likedIds.includes(project.id) ? 1 : 0)}
                               canEditImage={isOwner}
                               onToggleSave={toggleSave}
                               onToggleLike={toggleLike}
@@ -1033,8 +1150,9 @@ export default function App() {
         activeView={activeView}
         activeFilter={filter}
         savedCount={savedIds.length}
-        onSelectFilter={(next) => handleSelectNav(next, next === 'All' ? 'top' : 'wall')}
+        onSelectFilter={(next) => handleSelectNav(next, 'top')}
         onOpenShowcase={handleOpenShowcase}
+        onOpenLeaderboard={handleOpenLeaderboard}
       />
 
       <ProjectModal

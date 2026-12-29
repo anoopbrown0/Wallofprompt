@@ -83,8 +83,33 @@
   animation: hero-card-float 4.8s ease-in-out infinite;
 }
 
+@keyframes stat-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.animate-stat-float {
+  animation: stat-float 5.4s ease-in-out infinite;
+}
+
+.animate-stat-float-delayed {
+  animation: stat-float 6.1s ease-in-out 0.9s infinite;
+}
+
+.animate-stat-float-slow {
+  animation: stat-float 6.8s ease-in-out 1.6s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-hero-card-float {
+  .animate-hero-card-float,
+  .animate-stat-float,
+  .animate-stat-float-delayed,
+  .animate-stat-float-slow {
     animation: none;
   }
 }

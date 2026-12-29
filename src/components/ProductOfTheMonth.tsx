@@ -4,6 +4,7 @@ import { getRankMeta, RankMedalBadge } from './RankMedal';
 
 interface ProductOfTheMonthProps {
   projects: ShowcaseProject[];
+  sectionMode?: 'Game' | 'App';
   onOpenProject: (project: ShowcaseProject) => void;
 }
 
@@ -17,13 +18,24 @@ function formatHandle(author: string): string {
   return `@${cleaned || 'creator'}`;
 }
 
-export function ProductOfTheMonth({ projects, onOpenProject }: ProductOfTheMonthProps) {
+export function ProductOfTheMonth({
+  projects,
+  sectionMode = 'Game',
+  onOpenProject,
+}: ProductOfTheMonthProps) {
+  const isAppsMode = sectionMode === 'App';
   const nominees = useMemo(() => {
     const withMedia = projects.filter((p) => Boolean(p.imageUrl));
-    const fromPromptShipped = withMedia.filter((p) => p.source === 'promptshipped');
-    const source = fromPromptShipped.length >= 5 ? fromPromptShipped : withMedia;
+    if (isAppsMode) {
+      return withMedia
+        .filter((p) => p.category === 'App' || p.category === 'Dashboard')
+        .slice(0, 5);
+    }
+    const gameMedia = withMedia.filter((p) => p.category === 'Game');
+    const fromPromptShipped = gameMedia.filter((p) => p.source === 'promptshipped');
+    const source = fromPromptShipped.length >= 5 ? fromPromptShipped : gameMedia;
     return source.slice(0, 5);
-  }, [projects]);
+  }, [projects, isAppsMode]);
 
   if (nominees.length === 0) return null;
 
@@ -31,13 +43,13 @@ export function ProductOfTheMonth({ projects, onOpenProject }: ProductOfTheMonth
     <section
       id="product-of-the-month"
       aria-labelledby="potm-heading"
-      className="relative z-10 w-full max-w-[1360px] mx-auto px-3 sm:px-5 md:px-8 lg:px-12 pt-2 sm:pt-3 pb-3 sm:pb-5 scroll-mt-16"
+      className="relative z-10 w-full max-w-[1360px] mx-auto px-3 sm:px-5 md:px-8 lg:px-12 pt-3 sm:pt-4 md:pt-11 lg:pt-8 pb-3 sm:pb-5 scroll-mt-16"
     >
       <h2
         id="potm-heading"
         className="font-display text-[21px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#0A0F1D] dark:text-white mb-1.5 sm:mb-2"
       >
-        Prompt of the Month!
+        {isAppsMode ? 'App of the Month!' : 'Prompt of the Month!'}
       </h2>
 
       {/* Generous padding inside the scroll container ensures full circular avatars, rings, and medals are never clipped on mobile, tablet, or desktop */}

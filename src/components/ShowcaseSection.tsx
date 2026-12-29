@@ -13,7 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { ProjectCategory, ShowcaseProject } from '../data/projects';
-import { FEATURED_AI_TOOLS } from './AiToolsHeader';
+import { FEATURED_AI_TOOLS, ToolEmblem } from './AiToolsHeader';
 import { ProceduralVisual } from './ProceduralVisual';
 
 interface ShowcaseSectionProps {
@@ -76,6 +76,7 @@ export function ShowcaseSection({
   const [sortMode, setSortMode] = useState<'featured' | 'plays' | 'title'>('featured');
   const [visibleCount, setVisibleCount] = useState(INITIAL_SHOWCASE_COUNT);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [heroShift, setHeroShift] = useState({ x: 0, y: 0 });
   const [hypes, setHypes] = useState<Record<string, HypeReaction[]>>(() => {
     try {
       const raw = localStorage.getItem(HYPE_STORAGE_KEY);
@@ -158,8 +159,18 @@ export function ShowcaseSection({
       aria-labelledby="showcase-section-heading"
       className="w-full max-w-[1360px] mx-auto px-3 sm:px-5 md:px-8 lg:px-12 py-6 sm:py-9 scroll-mt-16"
     >
-      {/* Editorial Showcase Hero inspired by Wall of Portfolios Showcase */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#020B24] via-[#041538] to-[#020A1E] border border-[#2E8BFF]/25 p-5 sm:p-8 lg:p-10 mb-6 sm:mb-8 shadow-[0_24px_60px_-24px_rgba(2,10,34,0.75)]">
+      {/* Editorial Showcase Hero */}
+      <div
+        onMouseMove={(e) => {
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+          const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+          setHeroShift({ x: nx, y: ny });
+        }}
+        onMouseLeave={() => setHeroShift({ x: 0, y: 0 })}
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#020B24] via-[#041538] to-[#020A1E] border border-[#2E8BFF]/25 p-5 sm:p-8 lg:p-10 mb-6 sm:mb-8 shadow-[0_24px_60px_-24px_rgba(2,10,34,0.75)]"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-[0.16]"
@@ -178,15 +189,15 @@ export function ShowcaseSection({
           className="pointer-events-none absolute -top-24 right-8 w-80 h-80 rounded-full bg-[#1D6BFF]/24 blur-[110px]"
         />
 
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="max-w-[660px]">
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.14em] text-[#69C8FF] mb-2.5">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-[640px]">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.14em] text-[#69C8FF] mb-2.5">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Curated Showcase</span>
             </span>
             <h1
               id="showcase-section-heading"
-              className="font-display text-[2rem] sm:text-[2.75rem] font-extrabold tracking-[-0.035em] leading-[1.08] text-white"
+              className="font-display text-[2rem] sm:text-[2.85rem] font-extrabold tracking-[-0.035em] leading-[1.08] text-white"
             >
               What builders are{' '}
               <span className="font-cursive font-bold text-[1.18em] text-[#69C8FF]">
@@ -199,22 +210,38 @@ export function ShowcaseSection({
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="rounded-2xl bg-white/[0.06] border border-white/[0.12] px-4 py-2.5 backdrop-blur-sm">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#93B4E8]/80">
-                Showcased
-              </p>
-              <p className="font-display text-[20px] font-extrabold text-white tabular-nums">
-                {projects.length.toLocaleString()}
-              </p>
+          {/* Enlarged floating parallax Showcase metrics */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 shrink-0 lg:min-w-[330px]">
+            <div
+              style={{
+                transform: `translate3d(${heroShift.x * 7}px, ${heroShift.y * 5}px, 0)`,
+                transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              <div className="animate-stat-float rounded-2xl bg-gradient-to-br from-white/[0.10] to-white/[0.04] border border-white/[0.16] px-4 py-3.5 sm:px-6 sm:py-5 backdrop-blur-md shadow-[0_18px_40px_-18px_rgba(2,10,34,0.8)]">
+                <p className="text-[10.5px] sm:text-[11.5px] font-bold uppercase tracking-[0.12em] text-[#93C5FD]">
+                  Showcased
+                </p>
+                <p className="font-display text-[2.2rem] sm:text-[3rem] lg:text-[3.4rem] font-black leading-none tracking-[-0.04em] text-white tabular-nums mt-1.5">
+                  {projects.length.toLocaleString()}
+                </p>
+              </div>
             </div>
-            <div className="rounded-2xl bg-white/[0.06] border border-white/[0.12] px-4 py-2.5 backdrop-blur-sm">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#93B4E8]/80">
-                Your hypes
-              </p>
-              <p className="font-display text-[20px] font-extrabold text-[#69C8FF] tabular-nums">
-                {hypedTotal}
-              </p>
+
+            <div
+              style={{
+                transform: `translate3d(${heroShift.x * -6}px, ${heroShift.y * 7}px, 0)`,
+                transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              <div className="animate-stat-float-delayed rounded-2xl bg-gradient-to-br from-[#38BDF8]/[0.16] to-[#1D6BFF]/[0.06] border border-[#69C8FF]/30 px-4 py-3.5 sm:px-6 sm:py-5 backdrop-blur-md shadow-[0_18px_40px_-18px_rgba(14,165,233,0.45)]">
+                <p className="text-[10.5px] sm:text-[11.5px] font-bold uppercase tracking-[0.12em] text-[#BAE6FD]">
+                  Your hypes
+                </p>
+                <p className="font-display text-[2.2rem] sm:text-[3rem] lg:text-[3.4rem] font-black leading-none tracking-[-0.04em] text-[#7DD3FC] tabular-nums mt-1.5">
+                  {hypedTotal}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -249,26 +276,29 @@ export function ShowcaseSection({
 
           <span aria-hidden="true" className="hidden sm:block h-5 w-px bg-[#E2E8F0] dark:bg-white/15 mx-1" />
 
-          {FEATURED_AI_TOOLS.map((tool) => {
-            const active = toolFilter === tool.id;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                onClick={() => {
-                  setToolFilter((prev) => (prev === tool.id ? null : tool.id));
-                  setVisibleCount(INITIAL_SHOWCASE_COUNT);
-                }}
-                className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-all whitespace-nowrap ${
-                  active
-                    ? 'bg-[#1D6BFF] text-white border-transparent shadow-sm'
-                    : 'bg-[#F8FAFC] dark:bg-white/[0.04] text-[#475569] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-white/12 hover:text-[#0A0F1D] dark:hover:text-white'
-                }`}
-              >
-                {tool.name}
-              </button>
-            );
-          })}
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar max-w-full">
+            {FEATURED_AI_TOOLS.map((tool) => {
+              const active = toolFilter === tool.id;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => {
+                    setToolFilter((prev) => (prev === tool.id ? null : tool.id));
+                    setVisibleCount(INITIAL_SHOWCASE_COUNT);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11.5px] sm:text-[12px] font-semibold border transition-all whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-[#1D6BFF] text-white border-transparent shadow-sm'
+                      : 'bg-[#F8FAFC] dark:bg-white/[0.04] text-[#475569] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-white/12 hover:text-[#0A0F1D] dark:hover:text-white'
+                  }`}
+                >
+                  <ToolEmblem id={tool.id} />
+                  <span>{tool.name}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <select
@@ -286,7 +316,7 @@ export function ShowcaseSection({
       {/* Editorial Bento Showcase Grid */}
       {visibleItems.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-5">
             {visibleItems.map((project, idx) => {
               const isSpotlight = idx === 0 && category === 'All' && !toolFilter;
               const isSaved = savedIds.includes(project.id);
@@ -297,18 +327,10 @@ export function ShowcaseSection({
                 <article
                   key={project.id}
                   onClick={() => onOpenProject(project)}
-                  className={`group cursor-pointer rounded-2xl border border-[#E2E8F0] dark:border-white/[0.1] bg-white dark:bg-[#0B1221] hover:border-[#38BDF8]/55 dark:hover:border-[#38BDF8]/50 hover:shadow-[0_18px_40px_-18px_rgba(2,10,34,0.28)] dark:hover:shadow-[0_20px_48px_-18px_rgba(0,0,0,0.7)] transition-all duration-200 overflow-hidden flex flex-col ${
-                    isSpotlight ? 'lg:col-span-2 lg:flex-row' : ''
-                  }`}
+                  className="group cursor-pointer rounded-xl sm:rounded-2xl border border-[#E2E8F0] dark:border-white/[0.1] bg-white dark:bg-[#0B1221] hover:border-[#38BDF8]/55 dark:hover:border-[#38BDF8]/50 hover:shadow-[0_18px_40px_-18px_rgba(2,10,34,0.28)] dark:hover:shadow-[0_20px_48px_-18px_rgba(0,0,0,0.7)] transition-all duration-200 overflow-hidden flex flex-col"
                 >
                   {/* Visual Preview */}
-                  <div
-                    className={`relative overflow-hidden bg-[#0F172A] shrink-0 ${
-                      isSpotlight
-                        ? 'aspect-[16/10] lg:aspect-auto lg:w-[58%] lg:min-h-[300px]'
-                        : 'aspect-[16/10] w-full'
-                    }`}
-                  >
+                  <div className="relative overflow-hidden bg-[#0F172A] shrink-0 aspect-[16/10] w-full">
                     {project.imageUrl ? (
                       <img
                         src={project.imageUrl}
@@ -323,12 +345,12 @@ export function ShowcaseSection({
 
                     <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 to-transparent" />
 
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                      <span className="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-[11px] font-semibold text-white border border-white/15">
+                    <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 right-11 sm:right-12 flex items-center gap-1.5 min-w-0">
+                      <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-black/55 backdrop-blur-md text-[10px] sm:text-[11px] font-semibold text-white border border-white/15 truncate">
                         {project.genre ?? project.category}
                       </span>
                       {isSpotlight && (
-                        <span className="px-2.5 py-1 rounded-full bg-[#1D6BFF]/90 backdrop-blur-md text-[11px] font-bold text-white">
+                        <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-[#1D6BFF]/90 backdrop-blur-md text-[11px] font-bold text-white shrink-0">
                           Featured
                         </span>
                       )}
@@ -377,7 +399,7 @@ export function ShowcaseSection({
                       </h2>
 
                       <p
-                        className={`text-[13px] text-[#475569] dark:text-[#94A3B8] mt-1.5 leading-relaxed ${
+                        className={`hidden sm:block text-[13px] text-[#475569] dark:text-[#94A3B8] mt-1.5 leading-relaxed ${
                           isSpotlight ? 'line-clamp-3' : 'line-clamp-2'
                         }`}
                       >
@@ -385,9 +407,9 @@ export function ShowcaseSection({
                       </p>
                     </div>
 
-                    {/* Interactive Hype Reactions + Prompt/Open Actions */}
-                    <div className="space-y-3 pt-3 border-t border-[#F1F5F9] dark:border-white/[0.08]">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Interactive Hype Reactions + Prompt/Play Actions */}
+                    <div className="space-y-2 sm:space-y-3 pt-2.5 sm:pt-3 border-t border-[#F1F5F9] dark:border-white/[0.08]">
+                      <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                         {REACTION_META.map((r) => {
                           const Icon = r.icon;
                           const active = myReactions.includes(r.id);
@@ -397,34 +419,36 @@ export function ShowcaseSection({
                               type="button"
                               aria-pressed={active}
                               onClick={(e) => toggleReaction(e, project.id, r.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-all active:scale-95 ${
+                              className={`inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11.5px] font-semibold border transition-all active:scale-95 ${
                                 active
                                   ? r.activeClass
                                   : 'bg-[#F8FAFC] dark:bg-white/[0.04] border-[#E2E8F0] dark:border-white/[0.1] text-[#475569] dark:text-[#CBD5E1] hover:border-[#94A3B8] dark:hover:border-white/25'
                               }`}
                             >
-                              <Icon className={`w-3 h-3 ${active ? 'fill-current' : ''}`} />
-                              <span>{r.label}</span>
+                              <Icon className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${active ? 'fill-current' : ''}`} />
+                              <span className="hidden sm:inline">{r.label}</span>
                             </button>
                           );
                         })}
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 sm:gap-2">
                         <button
                           type="button"
                           onClick={(e) => void handleCopyPrompt(e, project)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-white/[0.06] hover:bg-[#F1F5F9] dark:hover:bg-white/[0.12] border border-[#E2E8F0] dark:border-white/[0.12] text-[12px] font-semibold text-[#0A0F1D] dark:text-white transition-colors"
+                          className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg sm:rounded-xl bg-[#F8FAFC] dark:bg-white/[0.06] hover:bg-[#F1F5F9] dark:hover:bg-white/[0.12] border border-[#E2E8F0] dark:border-white/[0.12] text-[11px] sm:text-[12px] font-semibold text-[#0A0F1D] dark:text-white transition-colors"
                         >
                           {isCopied ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-500 shrink-0" />
                               <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Copy prompt</span>
+                              <Copy className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                              <span className="truncate">
+                                Copy<span className="hidden sm:inline"> prompt</span>
+                              </span>
                             </>
                           )}
                         </button>
@@ -434,10 +458,10 @@ export function ShowcaseSection({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#090D16] dark:bg-white hover:bg-[#1E293B] dark:hover:bg-[#E0F2FE] text-white dark:text-[#041232] text-[12px] font-bold transition-colors whitespace-nowrap shrink-0"
+                            className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg sm:rounded-xl bg-[#090D16] dark:bg-white hover:bg-[#1E293B] dark:hover:bg-[#E0F2FE] text-white dark:text-[#041232] text-[11px] sm:text-[12px] font-bold transition-colors whitespace-nowrap shrink-0"
                           >
-                            <span>Open</span>
-                            <ExternalLink className="w-3 h-3" />
+                            <span>Play</span>
+                            <ExternalLink className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                           </a>
                         )}
                       </div>

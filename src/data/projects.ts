@@ -1,5 +1,7 @@
 import importedGamesRaw from './importedGames.json';
 import promptshippedGamesRaw from './promptshippedGames.json';
+import vibegamerMultiplayerRaw from './vibegamerMultiplayer.json';
+import vibemodeAppsRaw from './vibemodeApps.json';
 
 export type ProjectCategory = 'Game' | 'App' | 'Dashboard';
 
@@ -15,6 +17,7 @@ export interface ShowcaseProject {
   genre?: string;
   model?: string;
   plays?: number;
+  likes?: number;
   isNew?: boolean;
   summary: string;
   description: string;
@@ -33,7 +36,48 @@ export interface ShowcaseProject {
   featured?: boolean;
   span?: 'wide' | 'normal';
   isUserSubmitted?: boolean;
-  source?: 'onepromptgame' | 'promptshipped' | 'curated';
+  source?: 'onepromptgame' | 'promptshipped' | 'vibegamer' | 'vibemode' | 'curated';
+}
+
+interface RawVibeModeApp {
+  slug: string;
+  title: string;
+  category: 'App' | 'Dashboard';
+  segment: string;
+  author: string;
+  model: string;
+  views: number;
+  saves: number;
+  plays: number;
+  featured: boolean;
+  added: string;
+  imageUrl: string;
+  websiteUrl: string;
+  description: string;
+  prompt: string;
+  styles?: string[];
+  industry?: string;
+}
+
+interface RawVibeGamerGame {
+  slug: string;
+  title: string;
+  author: string;
+  genre: string;
+  model: string;
+  plays: number;
+  views?: number;
+  likes?: number;
+  multiplayer: boolean;
+  highGraphics: boolean;
+  priorityScore?: number;
+  added: string;
+  featured: boolean;
+  imageUrl: string;
+  websiteUrl: string;
+  description: string;
+  prompt: string;
+  tags?: string[];
 }
 
 interface RawImportedGame {
@@ -96,15 +140,148 @@ const LOW_GRAPHIC_PATTERN =
 
 const LOW_GRAPHIC_SERIES_PATTERN = /\bcandle\s*crypt\b/i;
 
+const LOW_QUALITY_EXTRA_PATTERN =
+  /\b(idle|clicker|plinko|slot machine|slots|bingo|roulette|blackjack|poker|emoji|flashcard|typing test|reaction test|coloring book|stickman|doodle|guess the|would you rather|spin the wheel|coin toss|dice roller|magic 8|breakout|pong|snake|tetris|match[\s-]?3|hyper[\s-]?casual|prototype|unfinished)\b/i;
+
+const NON_BROWSER_HOST_PATTERN =
+  /(^|\.)(apps\.apple\.com|play\.google\.com|store\.steampowered\.com|x\.com|twitter\.com|youtube\.com|youtu\.be|reddit\.com|discord\.gg|claude\.ai|chatgpt\.com|notion\.site|medium\.com)$/i;
+
 export function isLowGraphicGame(title: string, description: string, genre = ''): boolean {
   const haystack = `${title} ${description} ${genre}`;
   if (LOW_GRAPHIC_SERIES_PATTERN.test(title)) return true;
   if (/\b3d\b/i.test(haystack)) return false;
-  return LOW_GRAPHIC_PATTERN.test(haystack);
+  return LOW_GRAPHIC_PATTERN.test(haystack) || LOW_QUALITY_EXTRA_PATTERN.test(haystack);
 }
 
+function isPlayableQualityGame(game: {
+  title: string;
+  description: string;
+  genre: string;
+  prompt: string;
+  imageUrl: string;
+  websiteUrl: string;
+}): boolean {
+  if (!game.imageUrl || !/^https?:\/\//i.test(game.imageUrl)) return false;
+  if (!game.websiteUrl || !/^https?:\/\//i.test(game.websiteUrl)) return false;
+  try {
+    const hostname = new URL(game.websiteUrl).hostname;
+    if (NON_BROWSER_HOST_PATTERN.test(hostname)) return false;
+  } catch {
+    return false;
+  }
+  if ((game.description || '').trim().length < 40) return false;
+  if ((game.prompt || '').trim().length < 25) return false;
+  return !isLowGraphicGame(game.title, game.description, game.genre);
+}
+
+const VIBEMODE_APPS: ShowcaseProject[] = (vibemodeAppsRaw as RawVibeModeApp[])
+  .filter(
+    (item) =>
+      Boolean(item.imageUrl && /^https?:\/\//i.test(item.imageUrl)) &&
+      Boolean(item.websiteUrl && /^https?:\/\//i.test(item.websiteUrl))
+  )
+  .map((item, idx) => {
+    const cleanModel = cleanModelLabel(item.model);
+    const yearMatch = item.added.match(/^(\d{4})/);
+    const year = yearMatch ? Number(yearMatch[1]) : 2026;
+    const summary =
+      item.description.length > 140
+        ? `${item.description.slice(0, 137).trim()}...`
+        : item.description;
+
+    const highlights = [`Segment: ${item.segment}`];
+    if (item.views > 0) {
+      highlights.push(`${item.views.toLocaleString()} visits · ${item.saves.toLocaleString()} saves`);
+    } else if (item.saves > 0) {
+      highlights.push(`${item.saves.toLocaleString()} community saves`);
+    }
+    if (cleanModel) {
+      highlights.push(`Built with ${cleanModel}`);
+    }
+    if (item.styles && item.styles.length > 0) {
+      highlights.push(`Style: ${item.styles.slice(0, 2).join(', ')}`);
+    }
+
+    return {
+      id: `vm-${item.slug}`,
+      index: String(idx + 1).padStart(2, '0'),
+      title: item.title,
+      category: item.category,
+      genre: item.segment,
+      model: cleanModel,
+      plays: item.plays,
+      likes: item.saves > 0 ? item.saves : 0,
+      isNew: false,
+      summary,
+      description: item.description,
+      prompt: item.prompt,
+      promptWords: countPromptWords(item.prompt),
+      year,
+      released: formatAddedDate(item.added),
+      author: item.author,
+      highlights,
+      websiteUrl: item.websiteUrl,
+      imageUrl: item.imageUrl,
+      imageAlt: `Preview of ${item.title}, a ${item.segment.toLowerCase()} ${item.category.toLowerCase()} by ${item.author}`,
+      featured: item.featured,
+      span: 'normal',
+      source: 'vibemode',
+    };
+  });
+
+const VIBEGAMER_MULTIPLAYER_GAMES: ShowcaseProject[] = (
+  vibegamerMultiplayerRaw as RawVibeGamerGame[]
+)
+  .filter((game) => isPlayableQualityGame(game))
+  .map((game, idx) => {
+    const cleanModel = cleanModelLabel(game.model);
+    const yearMatch = game.added.match(/^(\d{4})/);
+    const year = yearMatch ? Number(yearMatch[1]) : 2026;
+    const summary =
+      game.description.length > 140
+        ? `${game.description.slice(0, 137).trim()}...`
+        : game.description;
+
+    const highlights = [
+      'Multiplayer browser game',
+      game.highGraphics ? 'High-graphics 3D visuals' : `Genre: ${game.genre}`,
+      game.plays > 0
+        ? `${game.plays.toLocaleString()} plays${game.likes && game.likes > 0 ? ` · ${game.likes.toLocaleString()} likes` : ''}`
+        : 'Top-rated community multiplayer pick',
+    ];
+    if (cleanModel) {
+      highlights.push(`Built with ${cleanModel}`);
+    }
+
+    return {
+      id: `vg-${game.slug}`,
+      index: String(idx + 1).padStart(2, '0'),
+      title: game.title,
+      category: 'Game',
+      genre: game.genre,
+      model: cleanModel,
+      plays: game.plays,
+      likes: typeof game.likes === 'number' && game.likes > 0 ? game.likes : 0,
+      isNew: false,
+      summary,
+      description: game.description,
+      prompt: game.prompt,
+      promptWords: countPromptWords(game.prompt),
+      year,
+      released: formatAddedDate(game.added),
+      author: game.author,
+      highlights,
+      websiteUrl: game.websiteUrl,
+      imageUrl: game.imageUrl,
+      imageAlt: `Screenshot of ${game.title}, a multiplayer ${game.genre.toLowerCase()} game by ${game.author}`,
+      featured: true,
+      span: 'normal',
+      source: 'vibegamer',
+    };
+  });
+
 const IMPORTED_GAMES: ShowcaseProject[] = (importedGamesRaw as RawImportedGame[])
-  .filter((game) => !isLowGraphicGame(game.title, game.description, game.genre))
+  .filter((game) => isPlayableQualityGame(game))
   .map((game, idx) => {
     const cleanModel = cleanModelLabel(game.model);
     const yearMatch = game.added.match(/^(\d{4})/);
@@ -147,7 +324,7 @@ const IMPORTED_GAMES: ShowcaseProject[] = (importedGamesRaw as RawImportedGame[]
 );
 
 const PROMPTSHIPPED_GAMES: ShowcaseProject[] = (promptshippedGamesRaw as RawPromptShippedGame[])
-  .filter((game) => !isLowGraphicGame(game.title, game.description, game.genre))
+  .filter((game) => isPlayableQualityGame(game))
   .map((game, idx) => {
     const cleanModel = cleanModelLabel(game.model);
     const yearMatch = game.added.match(/^(\d{4})/);
@@ -244,156 +421,28 @@ const CURATED_EXTRAS: ShowcaseProject[] = [
     demoKey: 'tactile',
     span: 'normal',
   },
-  {
-    id: 'sound-loom',
-    index: '03',
-    title: 'Sound Loom',
-    category: 'App',
-    summary: 'Four-voice spatial step sequencer powered by the Web Audio API.',
-    description:
-      'A distraction-free musical sketchpad inspired by tactile glass hardware. Toggle steps across four harmonic registers, adjust tempo cleanly, and hear immediate synthesized playback with zero external samples.',
-    prompt:
-      'Create a sleek dark-mode step sequencer app with four pentatonic synth tracks across eight steps, play and pause controls, a tempo slider, and instant browser audio synthesis.',
-    promptWords: 27,
-    year: 2026,
-    released: 'December 2026',
-    author: 'Jonas Lindholm',
-    highlights: [
-      'Four-register Web Audio oscillator engine with soft envelopes',
-      'Interactive 8-step playback matrix with live column tracking',
-      'Tempo adjustment from 70 to 160 BPM with one-click preset clear',
-    ],
-    imageUrl: '/src/assets/images/app_prompt_studio_1798351920717.jpg',
-    imageAlt:
-      'Floating glass step sequencer synthesizer tablet displaying coral, blue, mint, and amber illuminated pads on a bright studio surface',
-    demoKey: 'sound',
-    span: 'normal',
-  },
-  {
-    id: 'grid-balance',
-    index: '04',
-    title: 'Grid Balance',
-    category: 'Dashboard',
-    summary: 'Interactive regional microgrid dispatch and frequency monitor.',
-    description:
-      'Model supply-demand equilibrium across solar, wind, and hydro arrays in real time. Drag generation sliders to watch load distribution curves and net reserve capacity recalibrate immediately.',
-    prompt:
-      'Build an ultra-clean renewable energy grid dashboard with live sliders for solar, wind, hydro, and demand that dynamically update the 24-hour dispatch curve and reserve surplus.',
-    promptWords: 27,
-    year: 2026,
-    released: 'November 2026',
-    author: 'Elena Rostova',
-    highlights: [
-      'Live multi-source dispatch curve calculated on every slider change',
-      'Tabular numeric readouts for megawatt balance and grid frequency',
-      'Clear surplus, balanced, and deficit labeling paired with visual state',
-    ],
-    imageUrl: '/src/assets/images/dashboard_energy_ui_1798351923820.jpg',
-    imageAlt:
-      'Floating dark rounded energy analytics dashboard displaying crisp emerald, blue, and amber renewable dispatch spline charts',
-    demoKey: 'grid',
-    span: 'normal',
-  },
-  {
-    id: 'chrono-ledger',
-    index: '05',
-    title: 'Chrono Ledger',
-    category: 'App',
-    summary: 'Minimal deep-work cadence planner with floating focus blocks.',
-    description:
-      'Replace fragmented to-do lists with quiet proportional time blocks. Visualize weekly focus intensity against recovery windows using calm frosted bar geometry.',
-    prompt:
-      'Make a calm daily focus planner app that lets you allocate deep-work blocks across the day and summarizes weekly rhythm with clean vertical bars and minimal typography.',
-    promptWords: 27,
-    year: 2026,
-    released: 'October 2026',
-    author: 'Claire Beauregard',
-    highlights: [
-      'Proportional block allocation designed for 90-minute focus cycles',
-      'Keyboard-friendly quick entry with instant daily duration totals',
-      'High-contrast obsidian palette suited for low-light desk environments',
-    ],
-    imageUrl: '/src/assets/images/app_focus_workspace_1798351923794.jpg',
-    imageAlt:
-      'Clean white floating calendar and focus workspace window arranged with pastel coral, periwinkle, sage, and sand time blocks',
-    span: 'normal',
-  },
-  {
-    id: 'solstice-dial',
-    index: '06',
-    title: 'Solstice Dial',
-    category: 'Dashboard',
-    summary: 'Clean daylight azimuth and twilight horizon tracker for photographers.',
-    description:
-      'Inspect golden hour, civil twilight, and solar altitude arcs across any latitude with a crisp monochrome compass interface free of visual clutter.',
-    prompt:
-      'Design a minimalist solar elevation and twilight dashboard showing a curved horizon arc, current solar azimuth angle, and concise daylight duration metrics.',
-    promptWords: 22,
-    year: 2026,
-    released: 'October 2026',
-    author: 'Henrik Solberg',
-    highlights: [
-      'Smooth vector solar path geometry with twilight angle bands',
-      'Tabular timestamps for sunrise, solar noon, and dusk transitions',
-      'Instant latitude preset comparison for northern and equatorial cities',
-    ],
-    imageUrl: '/src/assets/images/dashboard_solar_weather_1798351923235.jpg',
-    imageAlt:
-      'Framed dark graphite solar azimuth and atmospheric arc dashboard over a cobalt-to-amber golden-hour horizon gradient',
-    proceduralVariant: 'solar-arc',
-    span: 'normal',
-  },
-  {
-    id: 'wind-corridor',
-    index: '07',
-    title: 'Wind Corridor',
-    category: 'Dashboard',
-    summary: 'Coastal anemometer sweep dashboard for small-vessel route planning.',
-    description:
-      'Track vector wind gusts, barometric slope, and wave cadence through a calm polar radar frame built for rapid glance readability on deck or desktop.',
-    prompt:
-      'Build a coastal wind and swell dashboard featuring a clean monochrome polar vector ring, directional heading indicators, and compact pressure trend values.',
-    promptWords: 22,
-    year: 2026,
-    released: 'September 2026',
-    author: 'Tomasz Kowalski',
-    highlights: [
-      'Polar bearing ring displaying directional gust spread clearly',
-      'Compact tabular barometric history with zero chart clutter',
-      'Accessible contrast tuned for dusk and bright outdoor screens',
-    ],
-    proceduralVariant: 'radar-field',
-    span: 'normal',
-  },
-  {
-    id: 'folio-press',
-    index: '08',
-    title: 'Folio Press',
-    category: 'App',
-    summary: 'Distraction-free monograph composer with instant grid preview.',
-    description:
-      'Draft structured essays and release notes in a focused left pane while live Swiss column proportions update silently alongside your prose.',
-    prompt:
-      'Build a clean markdown writing app that pairs a calm monospace editor with a synchronized architectural grid preview and one-click HTML export.',
-    promptWords: 22,
-    year: 2026,
-    released: 'August 2026',
-    author: 'Nadia Benali',
-    highlights: [
-      'Balanced split editing layout with generous reading measure',
-      'Live word count and reading-time calculation in tabular figures',
-      'Automatic local draft saving without requiring an account',
-    ],
-    proceduralVariant: 'monolith-grid',
-    span: 'normal',
-  },
 ];
 
-export const INITIAL_PROJECTS: ShowcaseProject[] = [
+const RAW_INITIAL_PROJECTS: ShowcaseProject[] = [
+  ...VIBEGAMER_MULTIPLAYER_GAMES,
+  ...VIBEMODE_APPS,
   ...IMPORTED_GAMES,
   ...CURATED_EXTRAS,
   ...PROMPTSHIPPED_GAMES,
-].map((project, idx) => ({
+];
+
+const seenUrls = new Set<string>();
+const seenTitleKeys = new Set<string>();
+
+export const INITIAL_PROJECTS: ShowcaseProject[] = RAW_INITIAL_PROJECTS.filter((project) => {
+  const titleKey = `${project.category}:${project.title.trim().toLowerCase()}`;
+  const urlKey = project.websiteUrl ? project.websiteUrl.trim().toLowerCase().replace(/\/+$/, '') : '';
+  if (seenTitleKeys.has(titleKey)) return false;
+  if (urlKey && seenUrls.has(urlKey)) return false;
+  seenTitleKeys.add(titleKey);
+  if (urlKey) seenUrls.add(urlKey);
+  return true;
+}).map((project, idx) => ({
   ...project,
   index: String(idx + 1).padStart(2, '0'),
 }));
